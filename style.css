@@ -471,3 +471,13 @@ table.charges tr.cur td { background: color-mix(in srgb, var(--accent) 7%, var(-
 .prime-star.large { width: 3.6rem; height: 3.6rem; font-size: 1.05rem; padding-top: .3rem; }
 .prime-star.diamond { background: radial-gradient(circle at 35% 30%, #ffffff, #8fd3ff 55%, #2f7fd0); color: #0b2c4d; }
 .prime-star.legend { background: radial-gradient(circle at 35% 30%, #fff, #f0a6ff 50%, #8e3bd6); color: #2d0a45; }
+
+button.level-card { font: inherit; color: inherit; cursor: pointer; }
+button.level-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Dans la fenêtre, une icône verrouillée reste visible : grisée mais nette */
+.level-pop .medal.off { opacity: .9; filter: grayscale(.3); }
+.level-pop .medal.off::after { content: "🔒"; position: absolute; font-size: 1.4rem; right: -.2rem; bottom: -.2rem; }
+.level-pop .medal { position: relative; }
+.level-pop p { margin: .5rem 0; line-height: 1.45; }
+.ok-text { color: var(--ok); font-weight: 700; }

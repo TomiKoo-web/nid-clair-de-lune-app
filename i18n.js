@@ -487,3 +487,9 @@ Object.assign(window.I18N.id, { bonus_badges: "Lencana bonus", bonus_badges_hint
 Object.assign(window.I18N.fr, { bonus_badges: "Étoiles prime", bonus_badges_hint: "Une étoile dorée, à part des niveaux, pour chaque prime reçue. Elle s'ajoute à côté de ton niveau." });
 Object.assign(window.I18N.en, { bonus_badges: "Bonus stars", bonus_badges_hint: "A golden star, separate from levels, for every bonus received. It shows next to your level." });
 Object.assign(window.I18N.id, { bonus_badges: "Bintang bonus", bonus_badges_hint: "Bintang emas, terpisah dari level, untuk setiap bonus. Tampil di samping levelmu." });
+Object.assign(window.I18N.fr, { see_level: "Voir ce niveau", level_unlocked: "Niveau débloqué !", level_locked_n: "Encore {n} points pour le débloquer.", level_locked: "Pas encore débloqué.",
+  levels_hint: "Du plus doux au plus épicé, puis l'alcool et les légendes de Bali. Clique sur une icône pour la voir en grand." });
+Object.assign(window.I18N.en, { see_level: "See this level", level_unlocked: "Level unlocked!", level_locked_n: "{n} more points to unlock it.", level_locked: "Not unlocked yet.",
+  levels_hint: "From the mildest to the spiciest, then the drinks and Bali's legends. Tap an icon to see it big." });
+Object.assign(window.I18N.id, { see_level: "Lihat level ini", level_unlocked: "Level terbuka!", level_locked_n: "Kurang {n} poin untuk membukanya.", level_locked: "Belum terbuka.",
+  levels_hint: "Dari yang paling manis sampai paling pedas, lalu minuman dan legenda Bali. Klik ikon untuk melihat lebih besar." });

@@ -724,6 +724,23 @@ function miniBadge(b) {
       el("div", { class: "muted small" }, `${b.points} pts`, b.bonuses ? primeStars(b.bonuses, true) : null, " ›")));
 }
 
+// Fenêtre d'un niveau : grande icône (même grisée), description amusante et points à atteindre.
+function showLevel(l, k, on, myPts) {
+  const desc = (LANG === "id" && l.desc_id) || (LANG === "en" && l.desc_en) || l.desc || "";
+  const box = el("div", { class: "celebrate", role: "dialog", "aria-modal": "true", "aria-label": lvName(l) },
+    el("div", { class: "celebrate-card level-pop" },
+      medal(l, k, on, "huge"),
+      el("div", { class: "muted small" }, `${t("level")} ${k + 1} · ${l.min} pts`),
+      el("h2", {}, lvName(l)),
+      desc ? el("p", {}, desc) : null,
+      el("p", { class: on ? "ok-text" : "muted small" }, on ? "✓ " + t("level_unlocked")
+        : myPts != null ? t("level_locked_n", { n: l.min - myPts }) : t("level_locked")),
+      el("button", { class: "primary", onclick: () => box.remove() }, t("close"))));
+  box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
+  document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { box.remove(); document.removeEventListener("keydown", esc); } });
+  document.body.append(box);
+  box.querySelector("button").focus();
+}
 // Onglet Badges : niveaux, progression, récompenses.
 function viewBadges() {
   const wrap = el("section", { class: "tab" });
@@ -752,7 +769,7 @@ function viewBadges() {
   levels.forEach((l, k) => {
     const owners = board.filter((b) => b.points >= l.min);
     const on = me ? me.points >= l.min : owners.length > 0;
-    grid.append(el("div", { class: "level-card" + (on ? " on" : "") }, medal(l, k, on, "large"),
+    grid.append(el("button", { class: "level-card" + (on ? " on" : ""), type: "button", onclick: () => showLevel(l, k, on, me ? me.points : null), title: t("see_level") }, medal(l, k, on, "large"),
       el("div", { class: "lv-name" }, lvName(l)), el("div", { class: "muted small" }, `${t("level")} ${k + 1} · ${l.min} pts`),
       !me && owners.length ? el("div", { class: "small" }, owners.map((o) => o.name).join(", ")) : null));
   });
