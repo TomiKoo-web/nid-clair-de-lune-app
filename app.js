@@ -231,6 +231,7 @@ async function loadAll() {
   }
   state.items = buildItems(state.reservations, state.events, {
     reservedAirbnb: t("reserved_airbnb"), blockedAirbnb: t("blocked_airbnb"), occupied: (p) => t("occupied", { p }) });
+  state.mySalary = null; // recalculé à l'affichage de l'onglet Salaire
   renderAll();
   celebrate();
 }
@@ -265,7 +266,7 @@ function celebrate() {
 // Navigation
 // =====================================================================
 function tabsFor() {
-  if (isMenage()) return ["cal", "list", "work", "badges", "daily"];
+  if (isMenage()) return ["cal", "list", "work", "daily", "salary", "badges"];
   const tabs = ["cal", "list", "work"];
   if (isFinance()) tabs.push("badges", "charges", "purchases", "daily", "rev", "stats");
   else tabs.push("daily"); // gestionnaire : liste de courses uniquement
@@ -281,7 +282,7 @@ function renderAll() {
   applyStatic(); renderTabs();
   const main = $("#main"); main.replaceChildren();
   const view = { cal: viewCalendar, list: viewList, work: viewWork, rev: viewRevenue, charges: viewCharges,
-    purchases: viewPurchases, daily: viewDaily, stats: viewStats, team: viewTeam, badges: viewBadges }[state.tab] || viewCalendar;
+    purchases: viewPurchases, daily: viewDaily, stats: viewStats, team: viewTeam, badges: viewBadges, salary: viewSalary }[state.tab] || viewCalendar;
   main.append(view());
   if (state.panel) state.panel();
 }
@@ -709,6 +710,9 @@ const medal = (l, k, on = true, size = "") => el("span", { class: "medal" + (on 
   style: `--c:${medalColor(k)}`, title: `${lvName(l)} · ${l.min} pts` }, l.icon);
 const gameCfg = () => (state.board || [])[0]?.config || state.settings.gamification || { levels: [], points: {} };
 
+// Étoiles « prime » : une récompense à part, distincte des niveaux (une étoile dorée par prime).
+const primeStars = (n, compact = false) => el("span", { class: "prime-stars", title: t("bonus_badges") + " : " + n },
+  compact ? ` · ★${n}` : " " + (n > 5 ? `★×${n}` : "★".repeat(n)));
 // Petit badge (Travail) : niveau + points ; un clic ouvre l'onglet Badges.
 function miniBadge(b) {
   const levels = gameCfg().levels || [];
@@ -717,7 +721,7 @@ function miniBadge(b) {
   return el("button", { class: "kpi mini-badge", onclick: () => { state.tab = "badges"; renderAll(); }, title: t("see_badges") },
     medal(lv.cur, lv.i, true, "big"),
     el("div", {}, el("div", { class: "muted small" }, `${t("level")} ${lv.i + 1}`), el("div", { class: "big" }, lvName(lv.cur)),
-      el("div", { class: "muted small" }, `${b.points} pts ›`)));
+      el("div", { class: "muted small" }, `${b.points} pts`, b.bonuses ? primeStars(b.bonuses, true) : null, " ›")));
 }
 
 // Onglet Badges : niveaux, progression, récompenses.
@@ -735,11 +739,11 @@ function viewBadges() {
       medal(lv.cur, lv.i, true, "huge"),
       el("div", { class: "grow" },
         el("div", { class: "muted small" }, (board.length > 1 ? b.name + " · " : "") + `${t("level")} ${lv.i + 1}/${levels.length}`),
-        el("div", { class: "hero-name" }, lvName(lv.cur)),
+        el("div", { class: "hero-name" }, lvName(lv.cur), b.bonuses ? primeStars(b.bonuses) : null),
         el("div", { class: "hero-pts" }, `${b.points} pts`, el("span", { class: "muted small" }, `  · ${t("this_month")} +${b.points_month}`)),
         el("div", { class: "bar-track" }, el("div", { class: "bar-fill", style: `width:${pct}%` })),
         el("div", { class: "muted small" }, lv.next ? t("next_level", { n: lv.next.min - b.points, l: `${lv.next.icon} ${lvName(lv.next)}` }) : t("max_level")),
-        el("div", { class: "small hero-stats" }, `${KIND_ICON.menage} ${b.jobs} ${t("jobs_count")} · 🛒 ${b.purchases ?? 0} · ⭐ ${b.five_stars}` + (b.bonuses ? ` · 🎁 ${b.bonuses}` : "")))));
+        el("div", { class: "small hero-stats" }, `${KIND_ICON.menage} ${b.jobs} ${t("jobs_count")} · 🛒 ${b.purchases ?? 0} · ⭐ ${b.five_stars}` + (b.bonuses ? ` · ★ ${b.bonuses}` : "")))));
   }
   // Tous les niveaux, du plus doux au légendaire
   const me = isMenage() ? board[0] : null;
@@ -759,11 +763,21 @@ function viewBadges() {
       el("div", { class: "earn" }, el("span", { class: "earn-ic" }, ic), el("span", {}, t("pts_" + k)), el("b", {}, `+${pts[k] ?? 0}`)))));
   // Récompenses (primes spéciales)
   const bon = (state.bonuses || []).filter((x) => !isMenage() || x.staff_id === state.myStaffId);
-  wrap.append(el("h3", {}, "🎁 " + t("rewards")));
+  // Badges « Prime » : un badge doré par prime reçue, numéroté, avec la date et le motif.
+  wrap.append(el("h3", {}, "🎁 " + t("bonus_badges")), el("p", { class: "muted small" }, t("bonus_badges_hint")));
   if (!bon.length) wrap.append(el("p", { class: "muted" }, t("no_rewards")));
-  for (const x of bon) wrap.append(el("div", { class: "shop-row" }, el("span", { class: "medal", style: "--c:#e8c46c" }, "🎁"),
-    el("div", { class: "grow" }, el("div", { class: "who" }, (isMenage() ? "" : (staffName(x.staff_id) || "") + " · ") + fmtIDR(+x.amount_idr)),
-      el("div", { class: "muted small" }, [fmtDate(x.given_on, { day: "numeric", month: "long", year: "numeric" }), x.reason].filter(Boolean).join(" · ")))));
+  const bgrid = el("div", { class: "level-grid" });
+  const byStaff = {};
+  [...bon].sort((a, b) => a.given_on.localeCompare(b.given_on)).forEach((x) => {
+    const n = (byStaff[x.staff_id] = (byStaff[x.staff_id] || 0) + 1);
+    bgrid.append(el("div", { class: "level-card on bonus-badge" },
+      el("span", { class: "prime-star large" + (n >= 10 ? " legend" : n >= 5 ? " diamond" : "") }, n),
+      el("div", { class: "lv-name" }, t("bonus_badge_n", { n })),
+      el("div", { class: "muted small" }, fmtDate(x.given_on, { day: "numeric", month: "short", year: "numeric" })),
+      x.reason ? el("div", { class: "small" }, x.reason) : null,
+      el("div", { class: "small" }, (isMenage() ? "" : (staffName(x.staff_id) || "") + " · ") + fmtIDR(+x.amount_idr))));
+  });
+  if (bon.length) wrap.append(bgrid);
   // Réglage des points (admin)
   if (isAdmin()) {
     const keys = ["menage", "checkin", "arrosage", "autre", "daily", "five_stars"];
@@ -781,6 +795,55 @@ function viewBadges() {
   return wrap;
 }
 
+// Onglet « Salaire » (ménage) : ce qui reste à toucher et ce qui a déjà été touché, par mois et sur l'année.
+function viewSalary() {
+  const wrap = el("section", { class: "tab" });
+  const y = state.salYear || now.getFullYear();
+  wrap.append(el("div", { class: "toolbar" },
+    el("button", { onclick: () => { state.salYear = y - 1; state.mySalary = null; renderAll(); }, "aria-label": "‹" }, "‹"),
+    el("h2", {}, t("salary_title", { y })),
+    el("button", { onclick: () => { state.salYear = y + 1; state.mySalary = null; renderAll(); }, "aria-label": "›" }, "›")));
+  if (!state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
+  const body = el("div");
+  wrap.append(body);
+  const draw = (rows) => {
+    body.replaceChildren();
+    const curKey = todayStr.slice(0, 7);
+    const due = (r) => +r.salary + +r.advances + +r.bonuses;
+    // Mois écoulés seulement, sans les mois vides (sauf le mois en cours).
+    const shown = rows.filter((r) => r.month.slice(0, 7) <= curKey && (r.month.startsWith(curKey) || due(r) || +r.paid));
+    const cur = rows.find((r) => r.month.startsWith(curKey));
+    const sum = (f) => shown.reduce((a, r) => a + f(r), 0);
+    const kp = el("div", { class: "kpis" });
+    if (cur) kp.append(kpi(t("to_receive_month", { m: monthName(y, now.getMonth()) }), fmtIDR(Math.max(0, due(cur) - +cur.paid)),
+      `${t("earned")} ${fmtIDR(due(cur))} · ${t("received")} ${fmtIDR(+cur.paid)}`));
+    kp.append(kpi(t("received_year", { y }), fmtIDR(sum((r) => +r.paid)), `${t("earned")} ${fmtIDR(sum(due))}`),
+      kpi(t("to_receive_year", { y }), fmtIDR(Math.max(0, sum(due) - sum((r) => +r.paid))), `${sum((r) => r.jobs)} ${t("jobs_count")}`));
+    body.append(kp);
+    const tb = el("tbody");
+    for (const r of [...shown].reverse()) {
+      const rest = due(r) - +r.paid;
+      tb.append(el("tr", { class: r.month.startsWith(curKey) ? "cur" : "" }, el("td", {}, monthName(y, +r.month.slice(5, 7) - 1)),
+        el("td", { class: "num-c" }, r.jobs || "–"), el("td", {}, +r.salary ? fmtIDR(+r.salary) : "–"),
+        el("td", {}, +r.advances ? fmtIDR(+r.advances) : "–"), el("td", {}, +r.bonuses ? "🎁 " + fmtIDR(+r.bonuses) : "–"),
+        el("td", {}, el("b", {}, fmtIDR(due(r)))), el("td", {}, +r.paid ? fmtIDR(+r.paid) : "–"),
+        el("td", {}, rest > 0 ? el("span", { class: "badge warn" }, fmtIDR(rest)) : el("span", { class: "badge ok" }, "✓"))));
+    }
+    if (!shown.length) tb.append(el("tr", {}, el("td", { colspan: 8, class: "muted" }, t("no_rows"))));
+    body.append(el("div", { class: "table-wrap" }, el("table", { class: "rev charges" },
+      el("thead", {}, el("tr", {}, ...[t("month"), t("jobs_count"), t("salary"), t("purchases_refund"), t("bonuses"), t("earned"), t("received"), t("to_receive")].map((h) => el("th", {}, h)))), tb)),
+      el("p", { class: "muted small" }, t("salary_tab_hint")));
+  };
+  if (state.mySalary && state.mySalary.y === y) draw(state.mySalary.rows);
+  else {
+    body.append(el("p", { class: "muted" }, "…"));
+    sb.rpc("my_salary", { p_year: y }).then(({ data, error }) => {
+      if (error) return body.replaceChildren(el("p", { class: "warn-text" }, t("refused", { e: error.message })));
+      state.mySalary = { y, rows: data ?? [] }; draw(state.mySalary.rows);
+    });
+  }
+  return wrap;
+}
 function viewWork() {
   const wrap = el("section", { class: "tab" });
   wrap.append(el("h2", {}, t("work_title")));
@@ -1094,6 +1157,7 @@ function viewCharges() {
   const staff = state.staff.filter((s) => s.active);
   wrap.append(balanceCards(staff));
   if (isAdmin()) wrap.append(bonusCard(staff));
+  wrap.append(yearSummary(staff, y));
   // Colonnes (choix gardé dans le navigateur) ; une colonne entièrement à zéro est masquée.
   const eurOf = (r) => r.chargesIdr / (r.rate || state.fallbackRate);
   const cols = [
@@ -1140,6 +1204,8 @@ function staffBalance(s) {
     const { rows } = computeYear(y);
     for (const r of rows) {
       if (y === curY && r.month > curM) break;
+      // Rien n'est dû avant le début du suivi des paiements.
+      if (state.settings.pay_start && `${y}-${String(r.month + 1).padStart(2, "0")}` < state.settings.pay_start) continue;
       salary += r.salaryBy?.[s.id] || 0;
       if (y === curY && r.month === curM) { salaryMonth = r.salaryBy?.[s.id] || 0; jobsMonth = r.interventions?.[s.id] || 0; }
     }
@@ -1153,7 +1219,10 @@ function staffBalance(s) {
   const bonusTotal = (state.bonuses || []).filter((x) => x.staff_id === s.id).reduce((a, x) => a + (+x.amount_idr || 0), 0);
   const bonusMonth = (state.bonuses || []).filter((x) => x.staff_id === s.id && x.given_on.startsWith(pref)).reduce((a, x) => a + (+x.amount_idr || 0), 0);
   const due = salary + advTotal + bonusTotal;
-  return { due, paid, rest: due - paid, salaryMonth, jobsMonth, advMonth, bonusMonth, lastPay: pays[0] };
+  // Reste à payer du mois en cours seulement : dû ce mois − payé ce mois.
+  const paidMonth = pays.filter((p) => p.paid_on.startsWith(pref)).reduce((a, p) => a + (+p.amount_idr || 0), 0);
+  const dueMonth = salaryMonth + advMonth + bonusMonth;
+  return { due, paid, rest: dueMonth - paidMonth, dueMonth, paidMonth, salaryMonth, jobsMonth, advMonth, bonusMonth, lastPay: pays[0] };
 }
 // ---------- Prime spéciale (admin) ----------
 function bonusCard(staff) {
@@ -1203,14 +1272,46 @@ function balanceCards(staff) {
   for (const s of staff) {
     const b = staffBalance(s);
     box.append(el("div", { class: "kpi balance" },
-      el("div", { class: "muted small" }, t("rest_to_pay", { n: s.name })),
+      el("div", { class: "muted small" }, t("rest_to_pay_month", { n: s.name, m: monthName(now.getFullYear(), now.getMonth()) })),
       el("div", { class: "big" + (b.rest < 0 ? " neg" : "") }, fmtIDR(b.rest)),
       el("div", { class: "small" }, `${t("this_month")} : ${t("salary")} ${fmtIDR(b.salaryMonth)} (${b.jobsMonth} ${t("jobs_count")}) + ${t("advances")} ${fmtIDR(b.advMonth)}`
         + (b.bonusMonth ? ` + 🎁 ${fmtIDR(b.bonusMonth)}` : "")),
-      el("div", { class: "muted small" }, `${t("total_due")} ${fmtIDR(b.due)} · ${t("already_paid")} ${fmtIDR(b.paid)}`
+      el("div", { class: "muted small" }, `${t("due_month")} ${fmtIDR(b.dueMonth)} · ${t("already_paid")} ${fmtIDR(b.paidMonth)}`
         + (b.lastPay ? ` · ${t("last_pay")} ${fmtDate(b.lastPay.paid_on, { day: "numeric", month: "short" })}` : "")),
-      el("button", { class: "btn ok", onclick: () => openPayment(s, b) }, "💸 " + t("record_payment"))));
+      // Un clic : le reste du mois est marqué payé (et disparaît du reste à payer).
+      el("div", { class: "row" },
+        b.rest > 0 ? el("button", { class: "btn ok", onclick: async () => {
+          if (!confirm(t("confirm_paid", { n: s.name, a: fmtIDR(b.rest) }))) return;
+          const { error } = await sb.from("staff_payments").insert({ staff_id: s.id, paid_on: todayStr, amount_idr: Math.round(b.rest),
+            note: t("pay_note_month", { m: monthName(now.getFullYear(), now.getMonth()) }) });
+          if (error) return alert(t("refused", { e: error.message }));
+          loadAll();
+        } }, "✓ " + t("mark_paid")) : el("span", { class: "badge ok" }, "✓ " + t("all_paid")),
+        el("button", { class: "link small", onclick: () => openPayment(s, b) }, t("other_amount")))));
   }
+  return box;
+}
+// Bilan de l'année (repliable) : salaires, achats avancés, primes, payé, et reste cumulé.
+function yearSummary(staff, y) {
+  const box = el("details", { class: "card" }, el("summary", {}, "📊 " + t("year_summary", { y })));
+  const { rows } = computeYear(y);
+  const pref = String(y);
+  const tb = el("tbody");
+  for (const s of staff) {
+    const sal = rows.reduce((a, r) => a + (r.salaryBy?.[s.id] || 0), 0);
+    const jobs = rows.reduce((a, r) => a + (r.interventions?.[s.id] || 0), 0);
+    const adv = state.daily.filter((d) => d.paid_by === s.name && d.bought_on.startsWith(pref)).reduce((a, d) => a + (+d.cost_idr || 0), 0);
+    const bon = (state.bonuses || []).filter((x) => x.staff_id === s.id && x.given_on.startsWith(pref)).reduce((a, x) => a + (+x.amount_idr || 0), 0);
+    const paid = (state.staffPayments || []).filter((x) => x.staff_id === s.id && x.paid_on.startsWith(pref)).reduce((a, x) => a + (+x.amount_idr || 0), 0);
+    const all = staffBalance(s);
+    tb.append(el("tr", {}, el("td", {}, s.name), el("td", { class: "num-c" }, jobs), el("td", {}, fmtIDR(sal)), el("td", {}, adv ? fmtIDR(adv) : "–"),
+      el("td", {}, bon ? fmtIDR(bon) : "–"), el("td", {}, fmtIDR(sal + adv + bon)), el("td", {}, fmtIDR(paid)),
+      el("td", {}, el("b", {}, fmtIDR(all.due - all.paid)))));
+  }
+  const tot = rows.reduce((a, r) => a + r.chargesIdr, 0);
+  box.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+    el("thead", {}, el("tr", {}, ...[t("staff"), t("jobs_count"), t("salaries"), t("advances"), t("bonuses"), t("total_due"), t("already_paid"), t("rest_cumul")].map((h) => el("th", {}, h)))), tb)),
+    el("p", { class: "small" }, `${t("charges_year_total", { y })} : `, el("b", {}, fmtIDR(tot))));
   return box;
 }
 function openPayment(s, b) {
@@ -1255,6 +1356,8 @@ function chargesSettings(staff) {
       el("label", {}, t("internet") + " (IDR / " + t("per_month") + ")", num("internet", +s.internet_idr || 0))),
     el("h4", {}, t("fixed_salary_title")), el("div", { class: "grid" },
       ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_job")})`, num("fx_" + x.id, fixed[x.id] ?? "", 10000)))),
+    el("h4", {}, t("pay_start_title")), el("p", { class: "muted small" }, t("pay_start_hint")), el("div", { class: "grid" },
+      el("label", {}, t("pay_start_label"), el("input", { type: "month", name: "pay_start", value: s.pay_start || todayStr.slice(0, 7), disabled: ro }))),
     el("h4", {}, t("monthly_salary_title")), el("p", { class: "muted small" }, t("monthly_salary_hint")), el("div", { class: "grid" },
       ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_month")})`, num("mo_" + x.id, (s.monthly_salaries || {})[x.id] ?? "", 10000)))),
     el("h4", {}, t("taxes")), el("p", { class: "muted small" }, t("tax_hint")), el("div", { class: "grid" },
@@ -1268,6 +1371,7 @@ function chargesSettings(staff) {
     const { error } = await sb.from("settings").upsert([
       { key: "electricity_idr", value: +f.elec.value || 0 }, { key: "internet_idr", value: +f.internet.value || 0 },
       { key: "fixed_salaries", value: { ...fixed, ...val } }, { key: "tax_rate_pct", value: +f.tax.value || 0 },
+      { key: "pay_start", value: f.pay_start.value || todayStr.slice(0, 7) },
       { key: "monthly_salaries", value: Object.fromEntries(staff.map((x) => [x.id, +f["mo_" + x.id].value || 0])) }]);
     msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
     if (!error) setTimeout(loadAll, 400);

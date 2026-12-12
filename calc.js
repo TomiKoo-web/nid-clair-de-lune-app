@@ -121,7 +121,8 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
       const n = reports.filter((w) => w.staff_id === id && w.report_date.startsWith(prefix) && ["menage", "autre"].includes(w.kind || "menage")).length;
       interventions[id] = n;
       const adj = salaries.find((s) => s.staff_id === id && s.month.startsWith(prefix));
-      const monthly = mo <= lastFixed ? (+monthlyPay[id] || 0) : 0;
+      // Salaire fixe : seulement à partir du mois de début du suivi (réglage « pay_start »), jusqu'au mois en cours.
+      const monthly = mo <= lastFixed && (!settings.pay_start || prefix >= settings.pay_start) ? (+monthlyPay[id] || 0) : 0;
       salaryBy[id] = n * (+fixed[id] || 0) + monthly + (adj ? (+adj.amount_idr || 0) : 0);
       salaryIdr += salaryBy[id];
     }

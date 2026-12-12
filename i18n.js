@@ -463,3 +463,27 @@ Object.assign(window.I18N.id, { gross_idr_h: "Kotor IDR", gross_eur_h: "Kotor EU
   invest_total: "Total investasi", invest_eur: "Investasi (EUR)", invest_hint: "Untuk hitung imbal hasil sewa. Bukan biaya.",
   no_invest: "Isi investasi di Pengeluaran" });
 Object.assign(window.I18N.fr, { extra_work: "En plus" }); Object.assign(window.I18N.en, { extra_work: "Extra" }); Object.assign(window.I18N.id, { extra_work: "Tambahan" });
+Object.assign(window.I18N.fr, { pay_start_title: "Début du suivi des salaires", pay_start_label: "À partir du mois", pay_start_hint: "Les salaires (fixes et à l'intervention) ne sont comptés dans le reste à payer qu'à partir de ce mois-là." });
+Object.assign(window.I18N.en, { pay_start_title: "Start of pay tracking", pay_start_label: "From month", pay_start_hint: "Salaries (fixed and per job) only count in the balance from this month on." });
+Object.assign(window.I18N.id, { pay_start_title: "Mulai pencatatan gaji", pay_start_label: "Mulai bulan", pay_start_hint: "Gaji (tetap dan per tugas) dihitung dalam sisa bayar mulai bulan ini." });
+Object.assign(window.I18N.fr, { rest_to_pay_month: "Reste à payer à {n} · {m}", due_month: "Dû ce mois" });
+Object.assign(window.I18N.en, { rest_to_pay_month: "Left to pay {n} · {m}", due_month: "Due this month" });
+Object.assign(window.I18N.id, { rest_to_pay_month: "Sisa bayar untuk {n} · {m}", due_month: "Terutang bulan ini" });
+Object.assign(window.I18N.fr, { mark_paid: "Marquer comme payé", all_paid: "Tout est payé", other_amount: "Autre montant", confirm_paid: "Marquer {a} comme payés à {n} ?", pay_note_month: "Salaire de {m}",
+  year_summary: "Bilan de l'année {y}", rest_cumul: "Reste (cumulé)", charges_year_total: "Total des charges {y}" });
+Object.assign(window.I18N.en, { mark_paid: "Mark as paid", all_paid: "All paid", other_amount: "Other amount", confirm_paid: "Mark {a} as paid to {n}?", pay_note_month: "Pay for {m}",
+  year_summary: "{y} summary", rest_cumul: "Left (cumulative)", charges_year_total: "Total costs {y}" });
+Object.assign(window.I18N.id, { mark_paid: "Tandai sudah dibayar", all_paid: "Sudah lunas", other_amount: "Jumlah lain", confirm_paid: "Tandai {a} sudah dibayar ke {n}?", pay_note_month: "Gaji {m}",
+  year_summary: "Ringkasan {y}", rest_cumul: "Sisa (kumulatif)", charges_year_total: "Total biaya {y}" });
+Object.assign(window.I18N.fr, { tab_salary: "Salaire", salary_title: "Mon salaire {y}", to_receive_month: "Reste à toucher · {m}", received_year: "Déjà touché en {y}", to_receive_year: "Reste à toucher en {y}",
+  earned: "Gagné", received: "Touché", to_receive: "Reste", purchases_refund: "Achats à rembourser", salary_tab_hint: "Gagné = salaire + achats que tu as payés + primes. Touché = ce qui t'a déjà été versé." });
+Object.assign(window.I18N.en, { tab_salary: "Pay", salary_title: "My pay {y}", to_receive_month: "Still to receive · {m}", received_year: "Received in {y}", to_receive_year: "Still to receive in {y}",
+  earned: "Earned", received: "Received", to_receive: "Left", purchases_refund: "Purchases to refund", salary_tab_hint: "Earned = pay + purchases you paid + bonuses. Received = what has been paid to you." });
+Object.assign(window.I18N.id, { tab_salary: "Gaji", salary_title: "Gaji saya {y}", to_receive_month: "Belum diterima · {m}", received_year: "Sudah diterima {y}", to_receive_year: "Belum diterima {y}",
+  earned: "Hak", received: "Diterima", to_receive: "Sisa", purchases_refund: "Belanja diganti", salary_tab_hint: "Hak = gaji + belanja yang kamu bayar + bonus. Diterima = yang sudah dibayarkan." });
+Object.assign(window.I18N.fr, { bonus_badges: "Badges prime", bonus_badges_hint: "Un badge doré à chaque prime reçue. 💎 dès la 5e, 🏆 dès la 10e.", bonus_badge_n: "Prime n°{n}" });
+Object.assign(window.I18N.en, { bonus_badges: "Bonus badges", bonus_badges_hint: "A golden badge for every bonus received. 💎 from the 5th, 🏆 from the 10th.", bonus_badge_n: "Bonus #{n}" });
+Object.assign(window.I18N.id, { bonus_badges: "Lencana bonus", bonus_badges_hint: "Lencana emas untuk setiap bonus. 💎 mulai ke-5, 🏆 mulai ke-10.", bonus_badge_n: "Bonus ke-{n}" });
+Object.assign(window.I18N.fr, { bonus_badges: "Étoiles prime", bonus_badges_hint: "Une étoile dorée, à part des niveaux, pour chaque prime reçue. Elle s'ajoute à côté de ton niveau." });
+Object.assign(window.I18N.en, { bonus_badges: "Bonus stars", bonus_badges_hint: "A golden star, separate from levels, for every bonus received. It shows next to your level." });
+Object.assign(window.I18N.id, { bonus_badges: "Bintang bonus", bonus_badges_hint: "Bintang emas, terpisah dari level, untuk setiap bonus. Tampil di samping levelmu." });

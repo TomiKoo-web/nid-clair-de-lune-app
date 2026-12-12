@@ -460,3 +460,14 @@ table.charges tr.cur td { background: color-mix(in srgb, var(--accent) 7%, var(-
   .today-req, .today-msgs { font-size: .9rem; }
   .prev-box { font-size: .85rem; }
 }
+
+.bonus-badge { background: linear-gradient(160deg, color-mix(in srgb, #e8c46c 22%, var(--surface)), var(--surface)); border-color: #e8c46c; }
+
+/* Étoiles prime : forme d'étoile dorée, différente des médailles rondes des niveaux */
+.prime-stars { color: #e3a50b; font-size: .8em; letter-spacing: 1px; margin-left: .4rem; white-space: nowrap; text-shadow: 0 1px 0 rgba(120,80,0,.25); }
+.prime-star { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; font-weight: 800; color: #5a3d00; font-size: .9rem;
+  background: radial-gradient(circle at 35% 30%, #fff6c8, #f3c23c 55%, #c98b00);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.prime-star.large { width: 3.6rem; height: 3.6rem; font-size: 1.05rem; padding-top: .3rem; }
+.prime-star.diamond { background: radial-gradient(circle at 35% 30%, #ffffff, #8fd3ff 55%, #2f7fd0); color: #0b2c4d; }
+.prime-star.legend { background: radial-gradient(circle at 35% 30%, #fff, #f0a6ff 50%, #8e3bd6); color: #2d0a45; }
