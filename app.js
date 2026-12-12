@@ -269,9 +269,10 @@ function celebrate() {
 function tabsFor() {
   if (isMenage()) return ["cal", "list", "work", "daily", "salary", "badges"];
   const tabs = ["cal", "list", "work"];
-  if (isFinance()) tabs.push("badges", "charges", "purchases", "daily", "rev", "stats");
+  if (isFinance()) tabs.push("charges", "purchases", "daily", "rev", "stats");
   else tabs.push("daily"); // gestionnaire : liste de courses uniquement
   if (isAdmin()) tabs.push("team");
+  if (isFinance()) tabs.push("badges"); // Badges toujours en dernier
   return tabs;
 }
 function renderTabs() {
