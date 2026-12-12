@@ -397,3 +397,9 @@ Object.assign(window.I18N.id, { monthly_salary_title: "Gaji tetap bulanan", mont
 Object.assign(window.I18N.fr, { previous_stay: "Séjour précédent", ended_on: "parti le {d}", cleaning_done: "ménage fait" });
 Object.assign(window.I18N.en, { previous_stay: "Previous stay", ended_on: "left on {d}", cleaning_done: "cleaning done" });
 Object.assign(window.I18N.id, { previous_stay: "Tamu sebelumnya", ended_on: "pergi {d}", cleaning_done: "sudah dibersihkan" });
+Object.assign(window.I18N.fr, { points_rule: "Ménage +{m} · Arrosage +{a} · Autre +{o} · Achat quotidien payé +{d} · Séjour noté 5 étoiles +{s}", pts_daily: "Achat quotidien" });
+Object.assign(window.I18N.en, { points_rule: "Cleaning +{m} · Watering +{a} · Other +{o} · Daily purchase paid +{d} · 5-star stay +{s}", pts_daily: "Daily purchase" });
+Object.assign(window.I18N.id, { points_rule: "Bersih-bersih +{m} · Menyiram +{a} · Lainnya +{o} · Belanja harian dibayar +{d} · Tamu beri 5 bintang +{s}", pts_daily: "Belanja harian" });
+Object.assign(window.I18N.fr, { congrats: "Félicitations !", won_points: "Tu as gagné {n} points", new_level: "Nouveau niveau : {l} ({n}/{t})", total_points: "Total : {n} points", great: "Super !" });
+Object.assign(window.I18N.en, { congrats: "Congratulations!", won_points: "You earned {n} points", new_level: "New level: {l} ({n}/{t})", total_points: "Total: {n} points", great: "Great!" });
+Object.assign(window.I18N.id, { congrats: "Selamat!", won_points: "Kamu dapat {n} poin", new_level: "Level baru: {l} ({n}/{t})", total_points: "Total: {n} poin", great: "Mantap!" });

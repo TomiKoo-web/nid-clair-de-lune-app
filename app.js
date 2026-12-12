@@ -222,6 +222,33 @@ async function loadAll() {
   state.items = buildItems(state.reservations, state.events, {
     reservedAirbnb: t("reserved_airbnb"), blockedAirbnb: t("blocked_airbnb"), occupied: (p) => t("occupied", { p }) });
   renderAll();
+  celebrate();
+}
+
+// ---------- Félicitations : points gagnés et nouveau niveau (côté ménage) ----------
+// On garde dans le navigateur le dernier total vu ; s'il augmente, on affiche une fenêtre.
+function celebrate() {
+  if (!isMenage() || !state.myStaffId) return;
+  const me = (state.board || []).find((b) => b.staff_id === state.myStaffId);
+  if (!me) return;
+  const key = "pts_seen_" + state.myStaffId;
+  const before = store.get(key);
+  store.set(key, String(me.points));
+  if (before == null || me.points <= +before) return;
+  const levels = me.config?.levels || [];
+  const was = levelOf(+before, levels), now_ = levelOf(me.points, levels);
+  const up = levels.length && now_.i > was.i;
+  const box = el("div", { class: "celebrate", role: "dialog", "aria-modal": "true", "aria-label": t("congrats") },
+    el("div", { class: "celebrate-card" + (up ? " up" : "") },
+      up ? medal(now_.cur, now_.i, true, true) : el("div", { class: "celebrate-big" }, "🎉"),
+      el("h2", {}, t("congrats")),
+      el("p", { class: "celebrate-pts" }, t("won_points", { n: me.points - +before })),
+      up ? el("p", {}, el("b", {}, t("new_level", { l: `${now_.cur.icon} ${lvName(now_.cur)}`, n: now_.i + 1, t: levels.length }))) : null,
+      el("p", { class: "muted small" }, t("total_points", { n: me.points })),
+      el("button", { class: "primary", onclick: () => box.remove() }, t("great"))));
+  box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
+  document.body.append(box);
+  box.querySelector("button").focus();
 }
 
 // =====================================================================
@@ -666,27 +693,27 @@ function pointsCard() {
   const card = el("div", { class: "card points" }, el("h3", {}, "🏆 " + t("points_title")));
   if (!board.length || !cfg) { card.append(el("p", { class: "muted" }, t("points_empty"))); return card; }
   const levels = cfg.levels || [], pts = cfg.points || {};
-  card.append(el("p", { class: "muted small" }, t("points_rule", { m: pts.menage ?? 0, a: pts.arrosage ?? 0, o: pts.autre ?? 0, s: pts.five_stars ?? 0 })));
+  card.append(el("p", { class: "muted small" }, t("points_rule", { m: pts.menage ?? 0, a: pts.arrosage ?? 0, o: pts.autre ?? 0, s: pts.five_stars ?? 0, d: pts.daily ?? 0 })));
   board.forEach((b, rank) => {
     const lv = levelOf(b.points, levels);
     const pct = lv.next ? Math.min(100, Math.round((b.points - lv.cur.min) / (lv.next.min - lv.cur.min) * 100)) : 100;
     card.append(el("div", { class: "player" + (b.staff_id === state.myStaffId ? " me" : "") },
       medal(lv.cur, lv.i, true, true),
       el("div", { class: "grow" },
-        el("div", { class: "who" }, `${rank === 0 && b.points > 0 ? "👑 " : ""}${b.name} · ${lvName(lv.cur)}`, b.bonuses ? el("span", { class: "badge ok", title: t("bonuses") }, ` 🎁×${b.bonuses}`) : null),
-        el("div", { class: "small" }, el("b", {}, `${b.points} pts`), ` · ${t("this_month")} +${b.points_month} · ${b.jobs} ${t("jobs_count")} · ⭐×${b.five_stars}`),
+        el("div", { class: "who" }, `${rank === 0 && b.points > 0 && board.length > 1 ? "👑 " : ""}${b.name} · ${lvName(lv.cur)}`, b.bonuses ? el("span", { class: "badge ok", title: t("bonuses") }, ` 🎁×${b.bonuses}`) : null),
+        el("div", { class: "small" }, el("b", {}, `${b.points} pts`), ` · ${t("this_month")} +${b.points_month} · ${b.jobs} ${t("jobs_count")} · 🛒×${b.purchases ?? 0} · ⭐×${b.five_stars}`),
         el("div", { class: "bar-track" }, el("div", { class: "bar-fill", style: `width:${pct}%` })),
         el("div", { class: "muted small" }, `${t("level")} ${lv.i + 1}/${levels.length} · ` + (lv.next ? t("next_level", { n: lv.next.min - b.points, l: `${lv.next.icon} ${lvName(lv.next)}` }) : t("max_level"))),
         el("div", { class: "medal-row" }, ...levels.map((l, k) => medal(l, k, b.points >= l.min))))));
   });
   if (isAdmin()) {
     const f = el("form", { class: "plan-add pts-form" },
-      ...["menage", "arrosage", "autre", "five_stars"].map((k) => el("label", { class: "small" }, t("pts_" + k),
+      ...["menage", "arrosage", "autre", "daily", "five_stars"].map((k) => el("label", { class: "small" }, t("pts_" + k),
         el("input", { type: "number", min: 0, step: 1, name: k, value: pts[k] ?? 0 }))),
       el("button", { class: "ghost", type: "submit" }, t("save")));
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const np = Object.fromEntries(["menage", "arrosage", "autre", "five_stars"].map((k) => [k, +f[k].value || 0]));
+      const np = Object.fromEntries(["menage", "arrosage", "autre", "daily", "five_stars"].map((k) => [k, +f[k].value || 0]));
       const { error } = await sb.from("settings").upsert({ key: "gamification", value: { ...cfg, points: np } });
       if (error) return alert(t("refused", { e: error.message }));
       loadAll();
@@ -778,7 +805,9 @@ function viewWork() {
   }
   if (!upcoming.length) list.append(el("p", { class: "muted" }, t("no_stays")));
   wrap.append(list);
-  wrap.append(pointsCard(), planningCard());
+  // Points : admin et associé voient les deux ; le ménage ne voit que les siens (filtré par la base).
+  if (isFinance() || isMenage()) wrap.append(pointsCard());
+  wrap.append(planningCard());
   // Formulaire du rapport du jour
   if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
   const f = el("form", { class: "card form" });
