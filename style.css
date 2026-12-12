@@ -383,3 +383,5 @@ table.rev th, table.rev td { padding: .55rem .65rem; }
 .celebrate-card.up { background: linear-gradient(160deg, color-mix(in srgb, #e8c46c 30%, var(--surface)), var(--surface)); }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .celebrate-card { animation: none; } }
+
+.small-btn { padding: .35rem .8rem; font-size: .85rem; }

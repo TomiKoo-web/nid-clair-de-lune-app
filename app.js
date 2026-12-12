@@ -1707,19 +1707,28 @@ function viewTeam() {
   wrap.append(el("h2", {}, t("team_title")), el("p", { class: "muted small" }, t("team_hint")));
   const tb = el("tbody");
   const tableWrap = el("div", { class: "table-wrap" }, el("table", { class: "rev" },
-    el("thead", {}, el("tr", {}, ...[t("name"), t("email"), t("role")].map((h) => el("th", {}, h)))), tb));
+    el("thead", {}, el("tr", {}, ...[t("name"), t("email"), t("role"), ""].map((h) => el("th", {}, h)))), tb));
   sb.from("profiles").select("*").order("created_at").then(({ data }) => {
     state.profiles = data ?? [];
     for (const p of state.profiles) {
-      const name = el("input", { value: p.full_name || "", placeholder: t("name") });
-      name.addEventListener("change", () => sb.from("profiles").update({ full_name: name.value.trim() || null }).eq("id", p.id));
+      // Nom et rôle s'enregistrent avec le bouton « Enregistrer » de la ligne (ou Entrée dans le nom).
+      const name = el("input", { value: p.full_name || "", placeholder: t("name"), maxlength: 60 });
       const sel = el("select", { disabled: p.id === state.profile.id },
         ...["admin", "associe", "gestionnaire", "menage", "en_attente"].map((r) => el("option", { value: r, selected: r === p.role }, t("r_" + r))));
-      sel.addEventListener("change", async () => {
-        const { error } = await sb.from("profiles").update({ role: sel.value }).eq("id", p.id);
-        if (error) alert(t("refused", { e: error.message }));
-      });
-      tb.append(el("tr", {}, el("td", {}, name), el("td", {}, p.email || ""), el("td", {}, sel)));
+      const msg = el("span", { class: "msg ok small" });
+      const save = async () => {
+        const patch = { full_name: name.value.trim() || null };
+        if (p.id !== state.profile.id) patch.role = sel.value;
+        const { data, error } = await sb.from("profiles").update(patch).eq("id", p.id).select("id");
+        if (error || !data?.length) { msg.classList.remove("ok"); msg.textContent = t("refused", { e: error?.message || "0" }); return; }
+        msg.classList.add("ok"); msg.textContent = "✓ " + t("saved");
+        Object.assign(p, patch);
+        if (p.id === state.profile.id) Object.assign(state.profile, patch);
+        setTimeout(() => (msg.textContent = ""), 2500);
+      };
+      name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
+      const btn = el("button", { class: "primary small-btn", onclick: save }, t("save"));
+      tb.append(el("tr", {}, el("td", {}, name), el("td", {}, p.email || ""), el("td", {}, sel), el("td", {}, btn, " ", msg)));
     }
     renderStaff();
   });
