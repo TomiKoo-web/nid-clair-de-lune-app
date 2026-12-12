@@ -333,3 +333,6 @@ Object.assign(window.I18N.id, { paid_by: "Dibayar oleh", paid_by_n: "dibayar ole
 Object.assign(window.I18N.fr, { rest_to_pay: "Reste à payer à {n}", this_month: "Ce mois", advances: "achats avancés", total_due: "Dû au total", already_paid: "déjà payé", last_pay: "dernier paiement", record_payment: "Enregistrer un paiement", amount_idr: "Montant (IDR)", payments_history: "Paiements enregistrés" });
 Object.assign(window.I18N.en, { rest_to_pay: "Left to pay {n}", this_month: "This month", advances: "purchases advanced", total_due: "Total due", already_paid: "already paid", last_pay: "last payment", record_payment: "Record a payment", amount_idr: "Amount (IDR)", payments_history: "Recorded payments" });
 Object.assign(window.I18N.id, { rest_to_pay: "Sisa bayar untuk {n}", this_month: "Bulan ini", advances: "belanja ditalangi", total_due: "Total terutang", already_paid: "sudah dibayar", last_pay: "pembayaran terakhir", record_payment: "Catat pembayaran", amount_idr: "Jumlah (IDR)", payments_history: "Pembayaran tercatat" });
+Object.assign(window.I18N.fr, { rev_this_month: "Revenu du mois en cours" });
+Object.assign(window.I18N.en, { rev_this_month: "Revenue this month" });
+Object.assign(window.I18N.id, { rev_this_month: "Pendapatan bulan ini" });

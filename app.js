@@ -704,7 +704,10 @@ function viewRevenue() {
   const invest = +(state.settings.investment?.amount) || 0;
   const yl = yieldToDate(rows, invest, y, todayStr);
   const sub = (eur, ann) => `${fmtEUR(eur)} · ${t("projection")} ${fmtPct(ann)}`;
+  // Revenu du mois en cours (toujours le mois actuel, quelle que soit l'année affichée).
+  const cm = (y === now.getFullYear() ? rows : computeYear(now.getFullYear()).rows)[now.getMonth()];
   wrap.append(el("div", { class: "kpis" },
+    kpi(t("rev_this_month"), fmtIDR(cm.totalIdr), `${monthName(now.getFullYear(), now.getMonth())} · ${fmtEUR(cm.eur)} · ${t("net")} ${fmtIDR(cm.netIdr)}`),
     kpi(t("yield_gross"), invest ? fmtPct(yl.grossPct) : "–", invest ? sub(yl.gross, yl.grossAnnualPct) : t("no_invest")),
     kpi(t("yield_net"), invest ? fmtPct(yl.netPct) : "–", invest ? sub(yl.net, yl.netAnnualPct) : t("no_invest")),
     kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`)));
