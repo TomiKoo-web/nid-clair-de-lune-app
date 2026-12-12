@@ -1706,62 +1706,68 @@ function viewTeam() {
   const wrap = el("section", { class: "tab" });
   wrap.append(el("h2", {}, t("team_title")), el("p", { class: "muted small" }, t("team_hint")));
   const tb = el("tbody");
+  const rows = [];      // comptes : { p, name, sel }
+  const forms = [];     // fiches du personnel
   const tableWrap = el("div", { class: "table-wrap" }, el("table", { class: "rev" },
-    el("thead", {}, el("tr", {}, ...[t("name"), t("email"), t("role"), ""].map((h) => el("th", {}, h)))), tb));
+    el("thead", {}, el("tr", {}, ...[t("name"), t("email"), t("role")].map((h) => el("th", {}, h)))), tb));
+  const staffBox = el("div");
+  const msg = el("p", { class: "msg ok" });
+  // Un seul bouton pour tout l'onglet : noms, rôles et fiches du personnel.
+  const saveAll = async () => {
+    msg.classList.add("ok"); msg.textContent = "…";
+    const errs = [];
+    for (const r of rows) {
+      const patch = { full_name: r.name.value.trim() || null };
+      if (r.p.id !== state.profile.id) patch.role = r.sel.value;
+      if (patch.full_name === (r.p.full_name || null) && (patch.role ?? r.p.role) === r.p.role) continue;
+      const { error } = await sb.from("profiles").update(patch).eq("id", r.p.id);
+      if (error) errs.push(error.message); else Object.assign(r.p, patch);
+    }
+    for (const f of forms) {
+      const { error } = await sb.from("staff").update({ name: f.name.value.trim() || "?", phone: f.phone.value.replace(/\D/g, "").replace(/^0/, "62") || null,
+        email: f.email.value.trim() || null, profile_id: f.profile_id.value || null, active: f.active.checked }).eq("id", +f.dataset.id);
+      if (error) errs.push(error.message);
+    }
+    if (errs.length) { msg.classList.remove("ok"); msg.textContent = t("refused", { e: errs.join(" / ") }); return; }
+    msg.textContent = "✓ " + t("saved");
+    setTimeout(loadAll, 400);
+  };
+  const saveBtn = el("button", { class: "primary", onclick: saveAll }, t("save_all"));
   sb.from("profiles").select("*").order("created_at").then(({ data }) => {
     state.profiles = data ?? [];
     for (const p of state.profiles) {
-      // Nom et rôle s'enregistrent avec le bouton « Enregistrer » de la ligne (ou Entrée dans le nom).
       const name = el("input", { value: p.full_name || "", placeholder: t("name"), maxlength: 60 });
       const sel = el("select", { disabled: p.id === state.profile.id },
         ...["admin", "associe", "gestionnaire", "menage", "en_attente"].map((r) => el("option", { value: r, selected: r === p.role }, t("r_" + r))));
-      const msg = el("span", { class: "msg ok small" });
-      const save = async () => {
-        const patch = { full_name: name.value.trim() || null };
-        if (p.id !== state.profile.id) patch.role = sel.value;
-        const { data, error } = await sb.from("profiles").update(patch).eq("id", p.id).select("id");
-        if (error || !data?.length) { msg.classList.remove("ok"); msg.textContent = t("refused", { e: error?.message || "0" }); return; }
-        msg.classList.add("ok"); msg.textContent = "✓ " + t("saved");
-        Object.assign(p, patch);
-        if (p.id === state.profile.id) Object.assign(state.profile, patch);
-        setTimeout(() => (msg.textContent = ""), 2500);
-      };
-      name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
-      const btn = el("button", { class: "primary small-btn", onclick: save }, t("save"));
-      tb.append(el("tr", {}, el("td", {}, name), el("td", {}, p.email || ""), el("td", {}, sel), el("td", {}, btn, " ", msg)));
+      name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveAll(); } });
+      rows.push({ p, name, sel });
+      tb.append(el("tr", {}, el("td", {}, name), el("td", {}, p.email || ""), el("td", {}, sel)));
     }
-    renderStaff();
-  });
-  wrap.append(tableWrap);
-  // Personnel de ménage
-  const staffBox = el("div");
-  wrap.append(el("h3", {}, t("housekeepers")), staffBox);
-  function renderStaff() {
     staffBox.replaceChildren();
-    for (const s of state.staff) staffBox.append(staffForm(s));
-    staffBox.append(el("button", { class: "ghost", onclick: async () => {
-      await sb.from("staff").insert({ name: "?" }); loadAll();
-    } }, t("add_staff")));
-  }
+    for (const st of state.staff) { const f = staffForm(st); forms.push(f); staffBox.append(f); }
+  });
+  wrap.append(tableWrap, el("h3", {}, t("housekeepers")), el("p", { class: "muted small" }, t("autolink_hint")), staffBox,
+    el("div", { class: "row save-bar" }, el("button", { class: "ghost", onclick: async () => {
+      await saveAll(); await sb.from("staff").insert({ name: "?" }); loadAll();
+    } }, t("add_staff")), el("span", { class: "spacer" }), msg, saveBtn));
   return wrap;
 }
 function staffForm(s) {
-  const f = el("form", { class: "card form" }, el("div", { class: "grid" },
+  const acc = el("select", { name: "profile_id" }, el("option", { value: "" }, t("no_account")),
+    ...state.profiles.map((p) => el("option", { value: p.id, selected: p.id === s.profile_id }, p.full_name || p.email)));
+  const email = el("input", { type: "email", name: "email", value: s.email || "" });
+  // Même e-mail qu'un compte de connexion : le compte est choisi tout seul.
+  email.addEventListener("input", () => {
+    const p = state.profiles.find((x) => x.email && x.email.toLowerCase() === email.value.trim().toLowerCase());
+    if (p) acc.value = p.id;
+  });
+  const f = el("form", { class: "card form", "data-id": s.id }, el("div", { class: "grid" },
     el("label", {}, t("name"), el("input", { name: "name", value: s.name, required: true, maxlength: 60 })),
     el("label", {}, t("phone"), el("input", { name: "phone", value: s.phone || "", inputmode: "numeric", maxlength: 20 })),
-    el("label", {}, t("email"), el("input", { type: "email", name: "email", value: s.email || "" })),
-    el("label", {}, t("account"), el("select", { name: "profile_id" }, el("option", { value: "" }, t("no_account")),
-      ...state.profiles.map((p) => el("option", { value: p.id, selected: p.id === s.profile_id }, p.full_name || p.email)))),
+    el("label", {}, t("email"), email),
+    el("label", {}, t("account"), acc),
     el("label", { class: "inline" }, el("input", { type: "checkbox", name: "active", checked: s.active }), t("active"))));
-  const msg = el("span", { class: "msg ok" });
-  f.append(el("div", { class: "row" }, el("button", { class: "primary", type: "submit" }, t("save")), msg));
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const { error } = await sb.from("staff").update({ name: f.name.value.trim(), phone: f.phone.value.replace(/\D/g, "").replace(/^0/, "62") || null,
-      email: f.email.value.trim() || null, profile_id: f.profile_id.value || null, active: f.active.checked }).eq("id", s.id);
-    msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
-    if (!error) setTimeout(loadAll, 500);
-  });
+  f.addEventListener("submit", (e) => e.preventDefault());
   return f;
 }
 

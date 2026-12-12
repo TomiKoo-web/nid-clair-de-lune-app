@@ -385,3 +385,5 @@ table.rev th, table.rev td { padding: .55rem .65rem; }
 @media (prefers-reduced-motion: reduce) { .celebrate-card { animation: none; } }
 
 .small-btn { padding: .35rem .8rem; font-size: .85rem; }
+
+.save-bar { position: sticky; bottom: 0; background: var(--bg); padding: .8rem 0; margin-top: .8rem; align-items: center; gap: .8rem; }

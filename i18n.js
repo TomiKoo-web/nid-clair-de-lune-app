@@ -403,3 +403,6 @@ Object.assign(window.I18N.id, { points_rule: "Bersih-bersih +{m} · Menyiram +{a
 Object.assign(window.I18N.fr, { congrats: "Félicitations !", won_points: "Tu as gagné {n} points", new_level: "Nouveau niveau : {l} ({n}/{t})", total_points: "Total : {n} points", great: "Super !" });
 Object.assign(window.I18N.en, { congrats: "Congratulations!", won_points: "You earned {n} points", new_level: "New level: {l} ({n}/{t})", total_points: "Total: {n} points", great: "Great!" });
 Object.assign(window.I18N.id, { congrats: "Selamat!", won_points: "Kamu dapat {n} poin", new_level: "Level baru: {l} ({n}/{t})", total_points: "Total: {n} poin", great: "Mantap!" });
+Object.assign(window.I18N.fr, { save_all: "Enregistrer", autolink_hint: "Si l'e-mail d'une fiche est le même que celui d'un compte de connexion, le compte est relié automatiquement." });
+Object.assign(window.I18N.en, { save_all: "Save", autolink_hint: "If a card's e-mail matches a login account, the account is linked automatically." });
+Object.assign(window.I18N.id, { save_all: "Simpan", autolink_hint: "Jika e-mail sama dengan akun login, akun otomatis terhubung." });
