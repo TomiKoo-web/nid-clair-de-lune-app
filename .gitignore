@@ -1,0 +1,6 @@
+# Ne jamais publier les liens iCal ni aucun secret
+PRIVE-*
+*.secret
+.env
+.env.*
+.DS_Store
