@@ -15,8 +15,15 @@ const ymd = (d: string) => d.replaceAll("-", "");
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
-  const key = url.searchParams.get("key") ?? "";
-  const target = FOR[(url.searchParams.get("for") ?? "").toLowerCase()];
+  // Deux formes acceptées :
+  //   .../export-ical?for=agoda&key=<clé>
+  //   .../export-ical/agoda/<clé>.ics   (pour les plateformes qui exigent un lien finissant par .ics)
+  const parts = url.pathname.split("/").filter(Boolean);
+  const i = parts.indexOf("export-ical");
+  const pFor = i >= 0 ? parts[i + 1] ?? "" : "";
+  const pKey = i >= 0 ? (parts[i + 2] ?? "").replace(/\.ics$/i, "") : "";
+  const key = url.searchParams.get("key") ?? pKey;
+  const target = FOR[(url.searchParams.get("for") ?? pFor).toLowerCase()];
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } });
 
@@ -46,6 +53,7 @@ Deno.serve(async (req) => {
   lines.push("END:VCALENDAR");
 
   return new Response(lines.join("\r\n") + "\r\n", {
-    headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store",
+      "Content-Disposition": 'inline; filename="nid-clair-de-lune.ics"' },
   });
 });
