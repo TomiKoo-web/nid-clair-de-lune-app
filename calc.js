@@ -79,6 +79,7 @@ export function occupancy(items, year) {
 export function revenueRows({ year, reservations, finances, invoices, items, settings, salaries, fallbackRate,
   staffIds = [], reports = [], daily = [], expenses = [], bonuses = [], today = null }) {
   const fixed = settings.fixed_salaries || {}; // { staff_id: tarif par intervention IDR }
+  const monthlyPay = settings.monthly_salaries || {}; // { staff_id: salaire fixe mensuel IDR }
   const occ = occupancy(items, year);
   const taxPct = +settings.tax_rate_pct || 0;
   const elec = +settings.electricity_idr || 0, net = +settings.internet_idr || 0;
@@ -111,15 +112,17 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     const rate = idrWithRate > 0 && eur > 0 ? idrWithRate / eur : fallbackRate;
     if (totalIdr > idrWithRate && rate) eur += (totalIdr - idrWithRate) / rate;
     // Salaire du mois : (nombre de "travail terminé" du mois) × tarif par intervention + ajustement.
-    const ids = new Set([...staffIds, ...salaries.filter((s) => s.month.startsWith(prefix)).map((s) => s.staff_id),
+    const ids = new Set([...staffIds, ...Object.keys(monthlyPay).filter((k) => +monthlyPay[k]).map(Number), ...salaries.filter((s) => s.month.startsWith(prefix)).map((s) => s.staff_id),
       ...reports.filter((w) => w.report_date.startsWith(prefix)).map((w) => w.staff_id)]);
     let salaryIdr = 0;
     const interventions = {}, salaryBy = {};
     for (const id of ids) {
-      const n = reports.filter((w) => w.staff_id === id && w.report_date.startsWith(prefix)).length;
+      // Payé à l'intervention : ménage et "autre". L'arrosage est couvert par le salaire fixe mensuel.
+      const n = reports.filter((w) => w.staff_id === id && w.report_date.startsWith(prefix) && (w.kind || "menage") !== "arrosage").length;
       interventions[id] = n;
       const adj = salaries.find((s) => s.staff_id === id && s.month.startsWith(prefix));
-      salaryBy[id] = n * (+fixed[id] || 0) + (adj ? (+adj.amount_idr || 0) : 0);
+      const monthly = mo <= lastFixed ? (+monthlyPay[id] || 0) : 0;
+      salaryBy[id] = n * (+fixed[id] || 0) + monthly + (adj ? (+adj.amount_idr || 0) : 0);
       salaryIdr += salaryBy[id];
     }
     const nStays = res.length + icalOnly.length;

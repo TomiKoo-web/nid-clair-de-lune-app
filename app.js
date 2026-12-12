@@ -1017,6 +1017,7 @@ function viewCharges() {
   const { rows } = computeYear(y);
   const staff = state.staff.filter((s) => s.active);
   const fixed = state.settings.fixed_salaries || {};
+  const monthlyPay = state.settings.monthly_salaries || {};
   wrap.append(balanceCards(staff));
   if (isAdmin()) wrap.append(bonusCard(staff));
   const salOf = (sid, m) => state.salaries.find((s) => s.staff_id === sid && s.month === `${y}-${String(m + 1).padStart(2, "0")}-01`);
@@ -1035,7 +1036,9 @@ function viewCharges() {
         });
         const n = r.interventions?.[s.id] || 0;
         return [el("td", { class: "num-c" }, el("b", {}, n)),
-          el("td", {}, el("div", { class: "small" }, `${n} × ${fmtIDR(+fixed[s.id] || 0)} = `, el("b", {}, fmtIDR(r.salaryBy?.[s.id] || 0))), inp)];
+          el("td", {}, el("div", { class: "small" }, `${n} × ${fmtIDR(+fixed[s.id] || 0)}`
+            + (+monthlyPay[s.id] && r.salaryBy?.[s.id] >= +monthlyPay[s.id] ? ` + ${t("fixed_short")} ${fmtIDR(+monthlyPay[s.id])}` : "") + " = ",
+            el("b", {}, fmtIDR(r.salaryBy?.[s.id] || 0))), inp)];
       }),
       el("td", {}, r.bonusIdr ? fmtIDR(r.bonusIdr) : "–"),
       el("td", {}, r.dailyIdr ? fmtIDR(r.dailyIdr) : "–"), el("td", {}, r.elecIdr ? fmtIDR(r.elecIdr) : "–"),
@@ -1183,6 +1186,8 @@ function chargesSettings(staff) {
       el("label", {}, t("invest_eur"), num("invest", +(s.investment?.amount) || 0, 100))),
     el("h4", {}, t("fixed_salary_title")), el("div", { class: "grid" },
       ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_job")})`, num("fx_" + x.id, fixed[x.id] ?? "", 10000)))),
+    el("h4", {}, t("monthly_salary_title")), el("p", { class: "muted small" }, t("monthly_salary_hint")), el("div", { class: "grid" },
+      ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_month")})`, num("mo_" + x.id, (s.monthly_salaries || {})[x.id] ?? "", 10000)))),
     el("h4", {}, t("taxes")), el("div", { class: "grid" },
       el("label", {}, t("tax_rate"), num("tax", +s.tax_rate_pct || 0, "0.1", { max: 100 }))));
   const msg = el("p", { class: "msg ok" });
@@ -1194,7 +1199,8 @@ function chargesSettings(staff) {
     const { error } = await sb.from("settings").upsert([
       { key: "electricity_idr", value: +f.elec.value || 0 }, { key: "internet_idr", value: +f.internet.value || 0 },
       { key: "investment", value: { amount: +f.invest.value || 0, currency: "EUR" } },
-      { key: "fixed_salaries", value: { ...fixed, ...val } }, { key: "tax_rate_pct", value: +f.tax.value || 0 }]);
+      { key: "fixed_salaries", value: { ...fixed, ...val } }, { key: "tax_rate_pct", value: +f.tax.value || 0 },
+      { key: "monthly_salaries", value: Object.fromEntries(staff.map((x) => [x.id, +f["mo_" + x.id].value || 0])) }]);
     msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
     if (!error) setTimeout(loadAll, 400);
   });
