@@ -145,7 +145,8 @@ $("#setpw-form").addEventListener("submit", async (e) => {
 $("#logout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
 
 async function boot() {
-  $("#listing-name").textContent = CFG.LISTING_NAME;
+  $("#listing-name").replaceChildren(el("span", { class: "brand-name" }, CFG.LISTING_NAME),
+    CFG.LISTING_PLACE ? el("span", { class: "brand-place" }, CFG.LISTING_PLACE) : "");
   $("#auth-title").textContent = CFG.LISTING_NAME;
   fillLangSelects(); applyStatic();
   const { data: { session } } = await sb.auth.getSession();

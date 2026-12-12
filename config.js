@@ -4,5 +4,6 @@
 window.APP_CONFIG = {
   SUPABASE_URL: "https://mficlgawnbjobhxyqgof.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_cN2P6uXXtzdPq_aedaK9JQ_Ts2xhlHw",
-  LISTING_NAME: "Le Nid du Clair de Lune",
+  LISTING_NAME: "Villa Le Nid du Clair de Lune",
+  LISTING_PLACE: "Wanagiri, Bali",
 };
