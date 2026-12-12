@@ -296,3 +296,7 @@ table.rev th, table.rev td { padding: .55rem .65rem; }
 .shop-row.done .who { color: var(--muted); }
 .shop details summary { cursor: pointer; font-weight: 600; margin-top: .8rem; }
 .btn.ok { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
+
+.btn.todo { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); font-weight: 700; }
+.btn.todo:hover { filter: brightness(.96); }
+.btn.static { cursor: default; pointer-events: none; }

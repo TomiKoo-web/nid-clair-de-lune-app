@@ -323,3 +323,7 @@ Object.assign(window.I18N.id, {
   shop_added_by: "Ditambahkan oleh {n} · {d}", shop_done_by: "Dibeli oleh {n} · {d}", shop_done_title: "Baru dibeli",
   shop_desc: "Keterangan (opsional)", shop_validate_hint: "Harga ditambahkan ke belanja harian hari ini, jadi masuk biaya bulan ini.",
 });
+
+Object.assign(window.I18N.fr, { shop_to_buy: "À acheter", shop_to_buy_hint: "Clique quand c'est acheté pour saisir le prix" });
+Object.assign(window.I18N.en, { shop_to_buy: "To buy", shop_to_buy_hint: "Click once bought to enter the price" });
+Object.assign(window.I18N.id, { shop_to_buy: "Perlu dibeli", shop_to_buy_hint: "Klik setelah dibeli untuk mengisi harga" });

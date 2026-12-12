@@ -1039,7 +1039,7 @@ function shoppingCard() {
   for (const x of open) card.append(el("div", { class: "shop-row" },
     el("div", { class: "grow" }, el("div", { class: "who" }, x.label), x.note ? el("div", { class: "small" }, x.note) : null,
       el("div", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
-    el("button", { class: "btn ok", onclick: () => openShopValidate(x) }, "✓ " + t("shop_bought")),
+    el("button", { class: "btn todo", title: t("shop_to_buy_hint"), onclick: () => openShopValidate(x) }, "🛒 " + t("shop_to_buy")),
     el("button", { class: "link", title: t("edit"), "aria-label": t("edit"), onclick: () => openShopEdit(x) }, "✎")));
   if (done.length) {
     const d = el("details", {}, el("summary", {}, `${t("shop_done_title")} (${done.length})`));
@@ -1047,7 +1047,8 @@ function shoppingCard() {
       el("div", { class: "grow" }, el("div", { class: "who" }, "✓ " + x.label), x.note ? el("div", { class: "small" }, x.note) : null,
         el("div", { class: "muted small" }, t("shop_done_by", { n: x.done_by_name || "?", d: fmtStamp(x.done_at) }),
           " · ", t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
-      seeCost && x.cost_idr != null ? el("b", {}, fmtIDR(+x.cost_idr)) : null));
+      seeCost && x.cost_idr != null ? el("b", {}, fmtIDR(+x.cost_idr)) : null,
+      el("span", { class: "btn ok static" }, "✓ " + t("shop_bought"))));
     card.append(d);
   }
   return card;
