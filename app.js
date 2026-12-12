@@ -1130,10 +1130,13 @@ function shoppingCard() {
 function payerSelect(current) {
   const names = state.payers || [];
   const me = state.staff.find((s) => s.id === state.myStaffId)?.name;
-  const def = current || (names.some((n) => n.name === me) ? me : isAdmin() ? names.find((n) => n.kind === "admin")?.name : "") || "";
+  // Nom affiché d'un admin / associé : nom complet, sinon le prénom tiré de l'e-mail (comme côté base).
+  const pr = state.profile || {};
+  const myName = me || pr.full_name || (pr.email ? (([w]) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())(pr.email.split("@")[0].split(".")) : "");
+  const def = current || (names.some((n) => n.name === myName) ? myName : "") || "";
   return el("select", { name: "paid_by", required: true },
     el("option", { value: "" }, "—"),
-    ...names.map((n) => el("option", { value: n.name, selected: n.name === def }, (n.kind === "admin" ? "👤 " : "🧹 ") + n.name)),
+    ...names.map((n) => el("option", { value: n.name, selected: n.name === def }, (n.kind === "menage" ? "🧹 " : "👤 ") + n.name)),
     current && !names.some((n) => n.name === current) ? el("option", { value: current, selected: true }, current) : null);
 }
 function openShopValidate(x) {
