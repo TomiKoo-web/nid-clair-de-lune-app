@@ -292,12 +292,12 @@ function viewCalendar() {
     cal.append(cell);
   }
   wrap.append(cal);
-  const live = state.items.filter((i) => i.status !== "Annulée");
+  const live = state.items.filter((i) => i.status !== "Annulée" && !i.block);
   const names = (arr) => arr.length ? arr.map(itemLabel).join(", ") : t("none");
   wrap.append(el("div", { class: "card" }, el("h3", {}, t("today")),
     el("p", {}, el("b", {}, t("arrivals") + " : "), names(live.filter((i) => i.start === todayStr))),
     el("p", {}, el("b", {}, t("departures") + " : "), names(live.filter((i) => i.end === todayStr))),
-    el("p", {}, el("b", {}, t("in_house") + " : "), names(live.filter((i) => i.start < todayStr && todayStr < i.end)))));
+    el("p", {}, el("b", {}, t("in_house") + " : "), names(live.filter((i) => i.start <= todayStr && todayStr < i.end)))));
   const last = state.events.reduce((a, e) => (e.last_seen > a ? e.last_seen : a), "");
   wrap.append(el("p", { class: "muted small" }, last ? t("synced", { d: new Date(last).toLocaleString(loc()) }) : t("not_synced")));
   return wrap;
