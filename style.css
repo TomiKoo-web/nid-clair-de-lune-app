@@ -482,5 +482,23 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
 .level-pop p { margin: .5rem 0; line-height: 1.45; }
 .ok-text { color: var(--ok); font-weight: 700; }
 
-#listing-name { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-place { font-size: .72rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+
+/* En-tête compact : nom + lieu sur une ligne, onglets en dessous sur toute la largeur, depuis la gauche */
+.top { gap: .45rem 1rem; }
+.brand { min-width: 0; flex: 1; }
+.brand img { width: 24px; height: 24px; }
+#listing-name { display: flex; align-items: baseline; gap: .45rem; min-width: 0; font-size: .95rem; }
+.brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-place { font-size: .75rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.tabs { order: 3; flex: 1 1 100%; flex-wrap: wrap; overflow: visible; border-radius: 14px; justify-content: flex-start; }
+@media (max-width: 640px) {
+  #listing-name { font-size: .82rem; flex-direction: column; gap: 0; line-height: 1.15; letter-spacing: -.015em; }
+  .top { gap: .4rem .5rem; }
+  .brand { gap: .4rem; }
+  .me { gap: .3rem; }
+  .me .lang-select { width: 3.9rem; padding-left: .3rem; padding-right: .1rem; font-size: .75rem; }
+  #logout { font-size: 0; text-decoration: none; padding: .3rem; }
+  #logout::before { content: "⏻"; font-size: 1.15rem; }
+  .brand-place { font-size: .68rem; }
+  .tabs button { padding: .38rem .62rem; font-size: .8rem; }
+}
