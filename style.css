@@ -327,3 +327,15 @@ table.rev th, table.rev td { padding: .55rem .65rem; }
 .big-stay .who { font-size: 1.3rem; }
 .list-sep { margin-top: 2rem; padding-top: 1rem; border-top: 1px dashed var(--line-strong); }
 .stay-list.past { opacity: .7; }
+
+.today-msgs { padding-left: .8rem; border-left: 3px solid var(--line-strong); }
+.today-msgs .bubble { margin-top: .4rem; }
+
+.today-req { padding: .6rem .9rem; border-radius: 10px; background: var(--warn-soft); border-left: 3px solid var(--warn); display: grid; gap: .25rem; font-size: 1rem; }
+.today-req .today-tag { color: var(--warn); }
+.bubble.req { border-left: 3px solid var(--warn); }
+
+.today-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.today-grid.solo { grid-template-columns: 1fr; }
+.today-side { display: grid; gap: .7rem; }
+@media (max-width: 800px) { .today-grid { grid-template-columns: 1fr; } }

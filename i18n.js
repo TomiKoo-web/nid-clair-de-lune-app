@@ -357,3 +357,7 @@ Object.assign(window.I18N.en, { nights_hint_all: "nights booked in total", stays
 Object.assign(window.I18N.id, { nights_hint_all: "total malam dipesan", stays_title: "Tamu", today: "Hari ini", arrives_today: "Tiba hari ini", leaves_today: "Pergi hari ini", in_progress: "Sedang menginap", nobody_today: "Tidak ada tamu hari ini.", past_stays: "Sebelumnya" });
 Object.assign(window.I18N.fr, { upcoming: "À venir" }); Object.assign(window.I18N.en, { upcoming: "Upcoming" }); Object.assign(window.I18N.id, { upcoming: "Akan datang" });
 Object.assign(window.I18N.fr, { in_house: "Sur place ce soir" }); Object.assign(window.I18N.en, { in_house: "Staying tonight" }); Object.assign(window.I18N.id, { in_house: "Menginap malam ini" });
+Object.assign(window.I18N.fr, { see_all_messages: "Voir tous les messages" }); Object.assign(window.I18N.en, { see_all_messages: "See all messages" }); Object.assign(window.I18N.id, { see_all_messages: "Lihat semua pesan" });
+Object.assign(window.I18N.fr, { special_requests: "Demandes particulières", guests_count: "{a} adulte(s), {c} enfant(s)" });
+Object.assign(window.I18N.en, { special_requests: "Special requests", guests_count: "{a} adult(s), {c} child(ren)" });
+Object.assign(window.I18N.id, { special_requests: "Permintaan khusus", guests_count: "{a} dewasa, {c} anak" });

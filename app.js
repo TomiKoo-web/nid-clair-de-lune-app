@@ -549,7 +549,30 @@ function viewList() {
   for (const it of today) {
     const row = stayRow(it, () => openStay(it));
     row.classList.add("big-stay");
-    todayBox.append(el("div", { class: "today-item" }, el("span", { class: "today-tag" }, tag(it)), row));
+    // Messages du voyageur pour ce séjour (les 3 plus récents, le plus récent en premier).
+    const msgs = it.kind === "res" ? state.messages.filter((m) => m.reservation_id === it.id)
+      .sort((a, b) => (b.sent_at || "").localeCompare(a.sent_at || "")) : [];
+    // Demandes particulières : lit bébé, horaires, transfert, nombre de personnes, questions…
+    const REQ = /\b(crib|cot|baby|bébé|bebe|infant|lit|bed|early|late|check.?in|check.?out|arriv|depart|départ|transfer|airport|aéroport|pick.?up|driver|parking|scooter|breakfast|petit.?déj|birthday|anniv|allerg|vegan|végé)|\?/i;
+    const isReq = (m) => REQ.test(m.body || "");
+    const r = it.res || {};
+    const note = r.notes && !/Départ non précisé|montant compté/i.test(r.notes) ? r.notes : "";
+    const reqs = msgs.filter(isReq);
+    const reqBox = (r.adults || r.children || note || reqs.length) && it.kind === "res" ? el("div", { class: "today-req" },
+      el("div", { class: "today-tag" }, "⭐ " + t("special_requests")),
+      r.adults || r.children ? el("div", {}, "👥 " + t("guests_count", { a: r.adults || 0, c: r.children || 0 })) : null,
+      note ? el("div", {}, "📝 " + note) : null,
+      ...reqs.slice(0, 3).map((m) => el("div", {}, "❓ " + (m.body.length > 220 ? m.body.slice(0, 220) + "…" : m.body)))) : null;
+    const msgBox = msgs.length ? el("div", { class: "today-msgs" },
+      el("div", { class: "today-tag" }, `💬 ${t("messages")} (${msgs.length})`),
+      ...msgs.slice(0, 3).map((m) => el("div", { class: "bubble" + (isReq(m) ? " req" : "") },
+        el("div", { class: "muted small" }, [m.author, m.sent_at ? new Date(m.sent_at).toLocaleString(loc(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · ")),
+        el("div", {}, m.body))),
+      msgs.length > 3 ? el("button", { class: "link", onclick: () => openStay(it) }, t("see_all_messages")) : null)
+      : isMember() && it.kind === "res" ? el("p", { class: "muted small" }, "💬 " + t("no_messages")) : null;
+    // Le séjour à gauche, ses demandes et messages en face, à droite.
+    todayBox.append(el("div", { class: "today-item" }, el("span", { class: "today-tag" }, tag(it)),
+      el("div", { class: "today-grid" + (reqBox || msgBox ? "" : " solo") }, row, reqBox || msgBox ? el("div", { class: "today-side" }, reqBox, msgBox) : null)));
   }
   wrap.append(todayBox);
   const section = (title, arr, cls) => {
