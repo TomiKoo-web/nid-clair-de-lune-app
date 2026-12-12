@@ -117,8 +117,8 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     let salaryIdr = 0;
     const interventions = {}, salaryBy = {};
     for (const id of ids) {
-      // Payé à l'intervention : ménage et "autre". L'arrosage est couvert par le salaire fixe mensuel.
-      const n = reports.filter((w) => w.staff_id === id && w.report_date.startsWith(prefix) && (w.kind || "menage") !== "arrosage").length;
+      // Payé à l'intervention : ménage et "autre". Arrosage et check-in : couverts par le salaire fixe mensuel.
+      const n = reports.filter((w) => w.staff_id === id && w.report_date.startsWith(prefix) && ["menage", "autre"].includes(w.kind || "menage")).length;
       interventions[id] = n;
       const adj = salaries.find((s) => s.staff_id === id && s.month.startsWith(prefix));
       const monthly = mo <= lastFixed ? (+monthlyPay[id] || 0) : 0;
@@ -131,8 +131,10 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     const elecIdr = mo <= lastFixed ? elec : 0, internetIdr = mo <= lastFixed ? net : 0;
     const bonusIdr = bonuses.filter((b) => b.given_on?.startsWith(prefix)).reduce((a, b) => a + (+b.amount_idr || 0), 0);
     const taxIdr = totalIdr * taxPct / 100;
-    const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr + expensesIdr + taxIdr;
-    const netIdr = totalIdr - chargesIdr;
+    // Charges d'exploitation : salaires, primes, achats quotidiens, charges fixes. Les dépenses (investissements)
+    // ne sont pas des charges ; l'impôt estimé est déduit du net, à part.
+    const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr;
+    const netIdr = totalIdr - chargesIdr - taxIdr;
     rows.push({ month: mo, stays: nStays, nights: occ.months[mo].nights, occ: occ.months[mo].pct,
       by, comm, totalIdr, eur, rate, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, expensesIdr, elecIdr, internetIdr,
       taxIdr, chargesIdr, netIdr, netEur: rate ? netIdr / rate : 0 });

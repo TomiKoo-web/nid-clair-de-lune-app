@@ -387,3 +387,76 @@ table.rev th, table.rev td { padding: .55rem .65rem; }
 .small-btn { padding: .35rem .8rem; font-size: .85rem; }
 
 .save-bar { position: sticky; bottom: 0; background: var(--bg); padding: .8rem 0; margin-top: .8rem; align-items: center; gap: .8rem; }
+/* ---------- V4 : badges ---------- */
+.medal.large { width: 3.4rem; height: 3.4rem; font-size: 1.8rem; }
+.medal.huge { width: 6.5rem; height: 6.5rem; font-size: 3.6rem; }
+.hero-badge { display: flex; gap: 1.4rem; align-items: center; }
+.hero-name { font-size: 1.7rem; font-weight: 800; line-height: 1.15; }
+.hero-pts { font-size: 1.15rem; font-weight: 700; color: var(--accent); margin: .2rem 0; }
+.hero-stats { margin-top: .4rem; }
+.level-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .7rem; }
+.level-card { border: 1px solid var(--line); border-radius: 14px; padding: .8rem .5rem; text-align: center; display: grid; justify-items: center; gap: .25rem; background: var(--surface); }
+.level-card.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.level-card .lv-name { font-weight: 700; font-size: .95rem; }
+.earn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem; }
+.earn { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.earn b { margin-left: auto; color: var(--accent); }
+.earn-ic { font-size: 1.4rem; }
+.pts-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .6rem; align-items: end; margin-top: .6rem; }
+.mini-badge { display: flex; gap: .8rem; align-items: center; text-align: left; cursor: pointer; border: 1px solid var(--line); font: inherit; color: inherit; }
+.mini-badge:hover { border-color: var(--accent); }
+.big-chip { font-size: 1rem; padding: .5rem .9rem; }
+.work-form .kind-pick { margin-bottom: .8rem; }
+.prune { margin-top: .4rem; }
+@media (max-width: 640px) { .hero-badge { flex-direction: column; text-align: center; } .medal.huge { width: 5rem; height: 5rem; font-size: 2.8rem; } }
+
+.gold-stars { color: #e3a50b; letter-spacing: -1px; text-shadow: 0 0 1px rgba(150,100,0,.4); white-space: nowrap; }
+.bar-item .gold-stars, .cal .gold-stars { color: #ffd24a; text-shadow: 0 0 2px rgba(0,0,0,.45); }
+
+.status-seg { margin-bottom: .8rem; }
+.status-seg label { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .9rem; border-radius: 999px; cursor: pointer; font-weight: 600; color: var(--muted); }
+.status-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.status-seg label:has(input:checked) { background: var(--ink); color: var(--surface); }
+.status-seg label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+.pay-box { margin-top: .6rem; }
+
+/* ---------- V4 : téléphone (texte qui ne se chevauche plus) ---------- */
+.who, .lv-name, .hero-name, .shop-row .grow, .stay > div { overflow-wrap: anywhere; min-width: 0; }
+table.charges tr.cur td { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.history-toggle { margin: .4rem 0 1.2rem; }
+.invest-kpi .row { gap: .4rem; margin: .3rem 0; }
+.invest-kpi input { max-width: 9rem; }
+@media (max-width: 640px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .kpi { padding: .7rem .75rem; }
+  .kpi .big { font-size: 1.1rem; }
+  .kpi .muted.small, .kpi .small { font-size: .72rem; }
+  .stay { grid-template-columns: 4px minmax(0, 1fr); gap: .6rem; padding: .7rem .8rem; }
+  .stay .right { grid-column: 2; justify-items: start; grid-auto-flow: column; justify-content: start; align-items: center; gap: .4rem; }
+  .big-stay { font-size: 1rem; }
+  .big-stay .who { font-size: 1.1rem; }
+  .today-box { padding: .8rem; }
+  .toolbar { flex-wrap: wrap; gap: .4rem; }
+  .toolbar h2 { font-size: 1.15rem; }
+  h2 { font-size: 1.3rem; }
+  table.rev { font-size: .78rem; }
+  table.rev th, table.rev td { padding: .45rem .5rem; white-space: nowrap; }
+  .shop-row { flex-wrap: wrap; }
+  .shop-row .grow { flex-basis: calc(100% - 3rem); }
+  .group-bar { flex-wrap: wrap; }
+  .filters { gap: .5rem; }
+  .filters > label:not(.inline) { min-width: 7rem; flex: 1; }
+  .colpanel { right: auto; left: 0; }
+  .assign-pair { flex-direction: column; align-items: stretch; }
+  .assign-pair select.assign { min-width: 0; width: 100%; }
+  .level-grid { grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr)); gap: .5rem; }
+  .medal.large { width: 2.8rem; height: 2.8rem; font-size: 1.45rem; }
+  .earn-list { grid-template-columns: 1fr; }
+  .mini-badge .big { font-size: 1rem; }
+  .checks { gap: .35rem; }
+  .chip.check { font-size: .85rem; padding: .35rem .6rem; }
+  .bonus-card .plan-add, .plan-add { grid-template-columns: 1fr; }
+  .celebrate-card { padding: 1.2rem; }
+  .today-req, .today-msgs { font-size: .9rem; }
+  .prev-box { font-size: .85rem; }
+}

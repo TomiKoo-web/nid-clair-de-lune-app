@@ -406,3 +406,60 @@ Object.assign(window.I18N.id, { congrats: "Selamat!", won_points: "Kamu dapat {n
 Object.assign(window.I18N.fr, { save_all: "Enregistrer", autolink_hint: "Si l'e-mail d'une fiche est le même que celui d'un compte de connexion, le compte est relié automatiquement." });
 Object.assign(window.I18N.en, { save_all: "Save", autolink_hint: "If a card's e-mail matches a login account, the account is linked automatically." });
 Object.assign(window.I18N.id, { save_all: "Simpan", autolink_hint: "Jika e-mail sama dengan akun login, akun otomatis terhubung." });
+// ---------- Version 4 : badges, travail accompli, check-in, arrosage ----------
+Object.assign(window.I18N.fr, { tab_badges: "Badges", see_badges: "Voir les badges", all_levels: "Tous les niveaux",
+  levels_hint: "Du plus doux au plus épicé, puis l'alcool et les légendes de Bali.", how_to_earn: "Comment gagner des points", rewards: "Récompenses",
+  no_rewards: "Pas encore de récompense.", pts_checkin: "Check-in", pts_daily: "Achat quotidien payé", pts_five_stars: "Séjour noté 5 étoiles",
+  send_report: "Travail accompli", report_today: "Travail accompli", report_saved: "Travail accompli enregistré ✓",
+  k_checkin: "Check-in", my_jobs: "Mes séjours affectés", no_my_jobs: "Aucun séjour ne t'est affecté pour l'instant.",
+  time: "Heure", adults: "Adultes", children: "Enfants", travellers: "Voyageurs", watered_zones: "Zones arrosées",
+  gm_discret: "Discrets", gm_sympa: "Sympathiques", gm_froid: "Froids", gm_agace: "Agacés", gm_desagreable: "Désagréables",
+  w_gazon: "Gazon", w_arbres: "Arbres", w_fleurs: "Fleurs", w_terrasse: "Plantes terrasse", w_balcon_haut: "Plantes balcon haut",
+  w_terrasse_arriere: "Plantes terrasse arrière", w_sdb: "Plantes côté salle de bain", w_taille: "Coupe et taille des plantes",
+  notes_menage: "Remarques (objet cassé, cafard, problème…)", notes_checkin: "Remarques (difficulté du voyageur, demandes particulières…)",
+  notes_arrosage: "Remarques (plante malade, plante morte, coupure d'eau…)", notes_autre: "Remarques (réparation, travaux spéciaux…)",
+  unknown_name_short: "Réservation {p} · nom inconnu" });
+Object.assign(window.I18N.en, { tab_badges: "Badges", see_badges: "See badges", all_levels: "All levels",
+  levels_hint: "From the mildest to the spiciest, then the drinks and Bali's legends.", how_to_earn: "How to earn points", rewards: "Rewards",
+  no_rewards: "No reward yet.", pts_checkin: "Check-in", pts_daily: "Daily purchase paid", pts_five_stars: "5-star stay",
+  send_report: "Work done", report_today: "Work done", report_saved: "Work saved ✓",
+  k_checkin: "Check-in", my_jobs: "My assigned stays", no_my_jobs: "No stay assigned to you yet.",
+  time: "Time", adults: "Adults", children: "Children", travellers: "Guests", watered_zones: "Watered areas",
+  gm_discret: "Discreet", gm_sympa: "Friendly", gm_froid: "Cold", gm_agace: "Annoyed", gm_desagreable: "Unpleasant",
+  w_gazon: "Lawn", w_arbres: "Trees", w_fleurs: "Flowers", w_terrasse: "Terrace plants", w_balcon_haut: "Upper balcony plants",
+  w_terrasse_arriere: "Back terrace plants", w_sdb: "Bathroom-side plants", w_taille: "Cutting and pruning",
+  notes_menage: "Notes (broken item, cockroach, problem…)", notes_checkin: "Notes (difficult guest, special requests…)",
+  notes_arrosage: "Notes (sick plant, dead plant, water cut…)", notes_autre: "Notes (repair, special work…)",
+  unknown_name_short: "{p} booking · name unknown" });
+Object.assign(window.I18N.id, { tab_badges: "Lencana", see_badges: "Lihat lencana", all_levels: "Semua level",
+  levels_hint: "Dari yang paling manis sampai paling pedas, lalu minuman dan legenda Bali.", how_to_earn: "Cara dapat poin", rewards: "Hadiah",
+  no_rewards: "Belum ada hadiah.", pts_checkin: "Check-in", pts_daily: "Belanja harian dibayar", pts_five_stars: "Tamu beri 5 bintang",
+  send_report: "Pekerjaan selesai", report_today: "Pekerjaan selesai", report_saved: "Pekerjaan tersimpan ✓",
+  k_checkin: "Check-in", my_jobs: "Tugas saya", no_my_jobs: "Belum ada tugas untukmu.",
+  time: "Jam", adults: "Dewasa", children: "Anak", travellers: "Tamu", watered_zones: "Area yang disiram",
+  gm_discret: "Pendiam", gm_sympa: "Ramah", gm_froid: "Dingin", gm_agace: "Kesal", gm_desagreable: "Tidak sopan",
+  w_gazon: "Rumput", w_arbres: "Pohon", w_fleurs: "Bunga", w_terrasse: "Tanaman teras", w_balcon_haut: "Tanaman balkon atas",
+  w_terrasse_arriere: "Tanaman teras belakang", w_sdb: "Tanaman sisi kamar mandi", w_taille: "Potong dan pangkas tanaman",
+  notes_menage: "Catatan (barang rusak, kecoa, masalah…)", notes_checkin: "Catatan (tamu sulit, permintaan khusus…)",
+  notes_arrosage: "Catatan (tanaman sakit, mati, air mati…)", notes_autre: "Catatan (perbaikan, pekerjaan khusus…)",
+  unknown_name_short: "Pesanan {p} · nama belum ada" });
+Object.assign(window.I18N.fr, { occupied: "Réservation {p} · nom inconnu" }); Object.assign(window.I18N.en, { occupied: "{p} booking · name unknown" }); Object.assign(window.I18N.id, { occupied: "Pesanan {p} · nama belum ada" });
+Object.assign(window.I18N.fr, { to_buy_count: "À acheter", paid_this_month: "Payés ce mois-ci", add_purchase_title: "Ajouter un achat", status_paid: "Payé", save_paid: "Enregistrer l'achat payé" });
+Object.assign(window.I18N.en, { to_buy_count: "To buy", paid_this_month: "Paid this month", add_purchase_title: "Add a purchase", status_paid: "Paid", save_paid: "Save paid purchase" });
+Object.assign(window.I18N.id, { to_buy_count: "Perlu dibeli", paid_this_month: "Dibayar bulan ini", add_purchase_title: "Tambah belanja", status_paid: "Sudah dibayar", save_paid: "Simpan belanja" });
+Object.assign(window.I18N.fr, { gross_idr_h: "Brut IDR", gross_eur_h: "Brut EUR", net_idr_h: "Net IDR", net_eur_h: "Net EUR",
+  fixed_charges: "Charges fixes", charges_by_month: "Charges par mois", zero_cols_hidden: "Les colonnes à zéro sont masquées automatiquement.",
+  show_history: "Afficher l'historique de l'année", hide_history: "Masquer l'historique", tax_hint: "Estimation déduite du revenu net dans l'onglet Revenus (pas une charge).",
+  invest_total: "Investissement total", invest_eur: "Investissement (EUR)", invest_hint: "Sert au calcul du rendement locatif (Revenus). Ce n'est pas une charge.",
+  no_invest: "Saisis l'investissement dans Dépenses" });
+Object.assign(window.I18N.en, { gross_idr_h: "Gross IDR", gross_eur_h: "Gross EUR", net_idr_h: "Net IDR", net_eur_h: "Net EUR",
+  fixed_charges: "Fixed costs", charges_by_month: "Costs by month", zero_cols_hidden: "Columns that are all zero are hidden automatically.",
+  show_history: "Show the year's history", hide_history: "Hide history", tax_hint: "Estimate deducted from net revenue in Revenue (not a cost).",
+  invest_total: "Total investment", invest_eur: "Investment (EUR)", invest_hint: "Used for the rental yield (Revenue). Not a cost.",
+  no_invest: "Enter the investment in Expenses" });
+Object.assign(window.I18N.id, { gross_idr_h: "Kotor IDR", gross_eur_h: "Kotor EUR", net_idr_h: "Bersih IDR", net_eur_h: "Bersih EUR",
+  fixed_charges: "Biaya tetap", charges_by_month: "Biaya per bulan", zero_cols_hidden: "Kolom yang semuanya nol disembunyikan otomatis.",
+  show_history: "Tampilkan riwayat tahun ini", hide_history: "Sembunyikan riwayat", tax_hint: "Perkiraan dikurangkan dari pendapatan bersih (bukan biaya).",
+  invest_total: "Total investasi", invest_eur: "Investasi (EUR)", invest_hint: "Untuk hitung imbal hasil sewa. Bukan biaya.",
+  no_invest: "Isi investasi di Pengeluaran" });
+Object.assign(window.I18N.fr, { extra_work: "En plus" }); Object.assign(window.I18N.en, { extra_work: "Extra" }); Object.assign(window.I18N.id, { extra_work: "Tambahan" });

@@ -54,10 +54,20 @@ function guestsShort(r) {
   if (r.children) p.push(`${r.children} ${t("children_s")}`);
   return p.join(" + ");
 }
+// Libellé texte (infobulles) et version avec étoiles dorées (affichage).
 function itemLabel(it) {
   if (it.kind !== "res") return it.ical_label;
   if (it.res.is_block) return ["🚫 " + t("blocked"), it.res.notes].filter(Boolean).join(" · ");
-  return [it.res.guest_name || it.platform, guestsShort(it.res), stars(it.res.rating)].filter(Boolean).join(" · ");
+  return [it.res.guest_name || t("unknown_name_short", { p: it.platform }), guestsShort(it.res), stars(it.res.rating)].filter(Boolean).join(" · ");
+}
+// Note : 5 étoiles dorées pour un 5/5, sinon « ★ 4,5 ».
+const ratingEl = (r) => r == null ? null : +r >= 5 ? el("span", { class: "gold-stars", title: "5/5" }, "★★★★★") : el("span", { class: "rating" }, stars(r));
+function itemLabelEl(it, compact = false) {
+  if (it.kind !== "res" || it.res.is_block) return itemLabel(it);
+  const base = [it.res.guest_name || t("unknown_name_short", { p: it.platform }), guestsShort(it.res)].filter(Boolean).join(" · ");
+  // Dans le calendrier, l'étoile dorée passe devant le nom pour rester visible.
+  if (compact) return el("span", {}, +it.res.rating >= 5 ? el("span", { class: "gold-stars" }, "★ ") : null, base);
+  return el("span", {}, base, it.res.rating != null ? " " : "", ratingEl(it.res.rating));
 }
 
 // ---------- État ----------
@@ -240,7 +250,7 @@ function celebrate() {
   const up = levels.length && now_.i > was.i;
   const box = el("div", { class: "celebrate", role: "dialog", "aria-modal": "true", "aria-label": t("congrats") },
     el("div", { class: "celebrate-card" + (up ? " up" : "") },
-      up ? medal(now_.cur, now_.i, true, true) : el("div", { class: "celebrate-big" }, "🎉"),
+      up ? medal(now_.cur, now_.i, true, "huge") : el("div", { class: "celebrate-big" }, "🎉"),
       el("h2", {}, t("congrats")),
       el("p", { class: "celebrate-pts" }, t("won_points", { n: me.points - +before })),
       up ? el("p", {}, el("b", {}, t("new_level", { l: `${now_.cur.icon} ${lvName(now_.cur)}`, n: now_.i + 1, t: levels.length }))) : null,
@@ -255,9 +265,9 @@ function celebrate() {
 // Navigation
 // =====================================================================
 function tabsFor() {
-  if (isMenage()) return ["cal", "list", "work", "daily"];
+  if (isMenage()) return ["cal", "list", "work", "badges", "daily"];
   const tabs = ["cal", "list", "work"];
-  if (isFinance()) tabs.push("charges", "purchases", "daily", "rev", "stats");
+  if (isFinance()) tabs.push("badges", "charges", "purchases", "daily", "rev", "stats");
   else tabs.push("daily"); // gestionnaire : liste de courses uniquement
   if (isAdmin()) tabs.push("team");
   return tabs;
@@ -271,7 +281,7 @@ function renderAll() {
   applyStatic(); renderTabs();
   const main = $("#main"); main.replaceChildren();
   const view = { cal: viewCalendar, list: viewList, work: viewWork, rev: viewRevenue, charges: viewCharges,
-    purchases: viewPurchases, daily: viewDaily, stats: viewStats, team: viewTeam }[state.tab] || viewCalendar;
+    purchases: viewPurchases, daily: viewDaily, stats: viewStats, team: viewTeam, badges: viewBadges }[state.tab] || viewCalendar;
   main.append(view());
   if (state.panel) state.panel();
 }
@@ -320,7 +330,7 @@ function viewCalendar() {
       const isStart = it.start === ds || d.getDay() === 1;
       cell.append(el("button", { class: "pill" + (isStart ? "" : " cont") + (it.overlap ? " warn" : ""),
         style: `background:${COLORS[it.platform] || COLORS.Plusieurs}`, title: itemLabel(it),
-        onclick: (e) => { e.stopPropagation(); openStay(it); } }, (it.overlap ? "⚠ " : "") + (isStart ? itemLabel(it) : "·")));
+        onclick: (e) => { e.stopPropagation(); openStay(it); } }, (it.overlap ? "⚠ " : ""), isStart ? itemLabelEl(it, true) : "·"));
     }
     cal.append(cell);
   }
@@ -377,7 +387,7 @@ function openStay(it) {
       el("div", {}, el("h3", {}, isRes ? (r.guest_name || r.platform) : it.kind === "new" ? t("new_res") : t("detected")),
         el("div", { class: "muted" }, `${fmtDate(it.start)} → ${fmtDate(it.end)} · ${nights(it.start, it.end)} ${t("nights")}`,
           isRes && isEstimatedEnd(r) ? el("span", { class: "badge warn" }, t("est_departure")) : null),
-        isRes && r.rating != null ? el("div", { class: "stars" }, stars(r.rating)) : null)));
+        isRes && r.rating != null ? el("div", { class: "stars" }, ratingEl(r.rating)) : null)));
     if (it.kind === "ical") body.append(el("p", { class: "muted" }, t("blocked_on", { p: it.platforms.join(", ") })));
     if (it.overlap) body.append(el("p", { class: "warn-text" }, t("overlap_warn")));
 
@@ -417,7 +427,9 @@ function openStay(it) {
     };
     staffSel.addEventListener("change", refreshNotify);
     staffSel2.addEventListener("change", refreshNotify);
-    f.append(el("div", { class: "grid" }, el("label", {}, t("cleaning_by"), staffSel), el("label", {}, t("cleaning_by2"), staffSel2)), notify);
+    // Seuls l'admin et l'associé affectent le ménage.
+    if (isFinance()) f.append(el("div", { class: "grid" }, el("label", {}, t("cleaning_by"), staffSel), el("label", {}, t("cleaning_by2"), staffSel2)), notify);
+    else if (r.staff_id) f.append(el("p", { class: "muted small" }, `${t("cleaning_by")} : ${staffNames(r)}`));
     refreshNotify();
     f.append(el("label", {}, t("notes"), el("textarea", { name: "notes", rows: 3, maxlength: 2000 }, r.notes || "")));
     // Montants
@@ -468,9 +480,9 @@ function openStay(it) {
       const num = (k) => (f[k].value === "" ? null : +f[k].value);
       const row = { platform: v("platform"), guest_name: v("guest_name"), start_date: v("start_date"), end_date: v("end_date"),
         booking_ref: v("booking_ref"), status: v("status"), notes: v("notes"), adults: num("adults"), children: num("children"),
-        staff_id: num("staff_id"), staff_id2: num("staff_id2") };
+        ...(isFinance() ? { staff_id: num("staff_id"), staff_id2: num("staff_id2") } : {}) };
       if (row.staff_id2 && !row.staff_id) { row.staff_id = row.staff_id2; row.staff_id2 = null; }
-      if (row.staff_id2 === row.staff_id) row.staff_id2 = null;
+      if (row.staff_id2 && row.staff_id2 === row.staff_id) row.staff_id2 = null;
       if (!row.start_date || !row.end_date || row.end_date <= row.start_date) return (msgEl.textContent = t("end_after_start"));
       let id = isRes ? it.id : null, error;
       if (id) ({ error } = await sb.from("reservations").update(row).eq("id", id));
@@ -507,7 +519,7 @@ function openStayReadOnly(it) {
     const line = (k, v) => v ? el("p", {}, el("b", {}, t(k) + " : "), v) : null;
     body.append(el("div", { class: "panel-head" },
       el("span", { class: "bar", style: `background:${COLORS[it.platform] || COLORS.Plusieurs}` }),
-      el("div", {}, el("h3", {}, itemLabel(it)),
+      el("div", {}, el("h3", {}, itemLabelEl(it)),
         el("div", { class: "muted" }, `${fmtDate(it.start)} → ${fmtDate(it.end)} · ${nights(it.start, it.end)} ${t("nights")}`))),
       line("platform", it.platforms.join(", ")),
       line("guests", guestsShort(r)),
@@ -569,7 +581,7 @@ function stayRow(it, onclick) {
   return el("button", { class: "stay" + (cancelled ? " cancelled" : ""), onclick },
     el("span", { class: "bar", style: `background:${COLORS[it.platform] || COLORS.Plusieurs}` }),
     el("div", {},
-      el("div", { class: "who" }, itemLabel(it)),
+      el("div", { class: "who" }, itemLabelEl(it)),
       el("div", { class: "muted small" }, `${fmtDate(it.start)} → ${fmtDate(it.end)} · ${nights(it.start, it.end)} ${t("nights")} · ${it.platforms.join(", ")}`,
         it.kind === "res" && isEstimatedEnd(it.res) ? ` · ${t("est_departure")}` : ""),
       it.res?.staff_id ? el("div", { class: "muted small" }, `🧹 ${staffNames(it.res)}`) : null,
@@ -579,14 +591,16 @@ function stayRow(it, onclick) {
       isFinance() && fin?.payout_idr ? el("span", { class: "muted small" }, fmtIDR(+fin.payout_idr)) : null));
 }
 function viewList() {
+  // Le ménage ne voit pas les réservations annulées.
+  const items = isMenage() ? state.items.filter((i) => i.status !== "Annulée") : state.items;
   const wrap = el("section", { class: "tab" });
   const cb = el("input", { type: "checkbox", checked: state.showPast, onchange: (e) => { state.showPast = e.target.checked; renderAll(); } });
   wrap.append(el("div", { class: "toolbar" }, el("h2", {}, t("stays_title")), el("span", { class: "spacer" }),
     el("label", { class: "inline" }, cb, t("show_past"))));
   // Aujourd'hui : séjour en cours, arrivée ou départ du jour. Puis à venir, puis passé.
-  const today = state.items.filter((i) => i.start <= todayStr && i.end >= todayStr);
-  const future = state.items.filter((i) => i.start > todayStr);
-  const past = state.items.filter((i) => i.end < todayStr).sort((a, b) => b.start.localeCompare(a.start));
+  const today = items.filter((i) => i.start <= todayStr && i.end >= todayStr);
+  const future = items.filter((i) => i.start > todayStr);
+  const past = items.filter((i) => i.end < todayStr).sort((a, b) => b.start.localeCompare(a.start));
   const tag = (i) => i.start === todayStr ? t("arrives_today") : i.end === todayStr ? t("leaves_today") : t("in_progress");
   const todayBox = el("section", { class: "today-box" },
     el("h3", {}, t("today"), el("span", { class: "muted" }, " · " + fmtDate(todayStr, { weekday: "long", day: "numeric", month: "long" }))));
@@ -650,11 +664,15 @@ function viewList() {
 // Travail (ménage)
 // =====================================================================
 const VS = ["tres_propre", "peu_sale", "sale", "tres_sale"];
-const GM = ["discret", "sympa", "froid", "desagreable"];
+const GM = ["discret", "sympa", "froid", "agace", "desagreable"];
 const BEDS = ["lit", "sofabed", "matelas", "lit_bebe"];
 const CLEAN = ["room", "living", "kitchen", "bathroom"];
-const OUT = ["arrosage", "terrasse", "vitres"];
-// Affectation directe depuis l'onglet Travail : met à jour "Ménage par" du séjour (calendrier).
+const OUT = ["terrasse", "vitres"];                       // ménage : extérieur (l'arrosage a son propre type)
+const WATER = ["gazon", "arbres", "fleurs", "terrasse", "balcon_haut", "terrasse_arriere", "sdb"];
+const KINDS = ["menage", "checkin", "arrosage", "autre"];
+const KIND_ICON = { menage: "🧹", checkin: "🔑", arrosage: "💧", autre: "🔧" };
+
+// Affectation d'un séjour : réservée à l'admin et à l'associé.
 function assignSelect(r) {
   const mk = (field) => {
     const cur = r[field];
@@ -676,197 +694,209 @@ function assignSelect(r) {
   return el("span", { class: "assign-pair" }, mk("staff_id"), r.staff_id ? mk("staff_id2") : null);
 }
 const doneFor = (r) => state.reports.some((w) => w.reservation_id === r.id);
+
 // ---------- Points et badges ----------
-// Points : par "Travail terminé" selon le type, + bonus quand un séjour fait reçoit 5 étoiles. Badges par paliers.
-const BADGE_COLORS = ["#7fae6b", "#b87333", "#9aa6b2", "#d4a017", "#5fb3c9", "#6a8cff", "#a05bd6", "#e8c46c"];
+const BADGE_COLORS = ["#7fae6b", "#e0a84f", "#d98a6a", "#c96b5c", "#b85450", "#8e5bb5", "#5b7fd6", "#e8c46c"];
 function levelOf(points, levels) {
   let i = 0;
   levels.forEach((l, k) => { if (points >= l.min) i = k; });
   return { i, cur: levels[i], next: levels[i + 1] };
 }
 const lvName = (l) => (LANG === "id" && l.name_id) || l.name;
-const medal = (l, k, on = true, big = false) => el("span", { class: "medal" + (on ? "" : " off") + (big ? " big" : ""),
-  style: `--c:${BADGE_COLORS[k % BADGE_COLORS.length]}`, title: `${lvName(l)} · ${l.min} pts` }, l.icon);
-function pointsCard() {
+// Couleur par palier : doux (vert) → épicé (rouge) → alcool (violet) → légendaire (or).
+const medalColor = (k, n = 30) => BADGE_COLORS[Math.min(BADGE_COLORS.length - 1, Math.floor(k / n * BADGE_COLORS.length))];
+const medal = (l, k, on = true, size = "") => el("span", { class: "medal" + (on ? "" : " off") + (size ? " " + size : ""),
+  style: `--c:${medalColor(k)}`, title: `${lvName(l)} · ${l.min} pts` }, l.icon);
+const gameCfg = () => (state.board || [])[0]?.config || state.settings.gamification || { levels: [], points: {} };
+
+// Petit badge (Travail) : niveau + points ; un clic ouvre l'onglet Badges.
+function miniBadge(b) {
+  const levels = gameCfg().levels || [];
+  if (!b || !levels.length) return null;
+  const lv = levelOf(b.points, levels);
+  return el("button", { class: "kpi mini-badge", onclick: () => { state.tab = "badges"; renderAll(); }, title: t("see_badges") },
+    medal(lv.cur, lv.i, true, "big"),
+    el("div", {}, el("div", { class: "muted small" }, `${t("level")} ${lv.i + 1}`), el("div", { class: "big" }, lvName(lv.cur)),
+      el("div", { class: "muted small" }, `${b.points} pts ›`)));
+}
+
+// Onglet Badges : niveaux, progression, récompenses.
+function viewBadges() {
+  const wrap = el("section", { class: "tab" });
+  wrap.append(el("h2", {}, "🏆 " + t("tab_badges")));
+  if (isMenage()) { const bb = bonusBanner(); if (bb) wrap.append(bb); }
   const board = state.board || [];
-  const cfg = board[0]?.config || state.settings.gamification;
-  const card = el("div", { class: "card points" }, el("h3", {}, "🏆 " + t("points_title")));
-  if (!board.length || !cfg) { card.append(el("p", { class: "muted" }, t("points_empty"))); return card; }
-  const levels = cfg.levels || [], pts = cfg.points || {};
-  card.append(el("p", { class: "muted small" }, t("points_rule", { m: pts.menage ?? 0, a: pts.arrosage ?? 0, o: pts.autre ?? 0, s: pts.five_stars ?? 0, d: pts.daily ?? 0 })));
-  board.forEach((b, rank) => {
+  const cfg = gameCfg(), levels = cfg.levels || [], pts = cfg.points || {};
+  if (!board.length || !levels.length) { wrap.append(el("p", { class: "muted" }, t("points_empty"))); return wrap; }
+  for (const b of board) {
     const lv = levelOf(b.points, levels);
     const pct = lv.next ? Math.min(100, Math.round((b.points - lv.cur.min) / (lv.next.min - lv.cur.min) * 100)) : 100;
-    card.append(el("div", { class: "player" + (b.staff_id === state.myStaffId ? " me" : "") },
-      medal(lv.cur, lv.i, true, true),
+    wrap.append(el("div", { class: "card hero-badge" },
+      medal(lv.cur, lv.i, true, "huge"),
       el("div", { class: "grow" },
-        el("div", { class: "who" }, `${rank === 0 && b.points > 0 && board.length > 1 ? "👑 " : ""}${b.name} · ${lvName(lv.cur)}`, b.bonuses ? el("span", { class: "badge ok", title: t("bonuses") }, ` 🎁×${b.bonuses}`) : null),
-        el("div", { class: "small" }, el("b", {}, `${b.points} pts`), ` · ${t("this_month")} +${b.points_month} · ${b.jobs} ${t("jobs_count")} · 🛒×${b.purchases ?? 0} · ⭐×${b.five_stars}`),
+        el("div", { class: "muted small" }, (board.length > 1 ? b.name + " · " : "") + `${t("level")} ${lv.i + 1}/${levels.length}`),
+        el("div", { class: "hero-name" }, lvName(lv.cur)),
+        el("div", { class: "hero-pts" }, `${b.points} pts`, el("span", { class: "muted small" }, `  · ${t("this_month")} +${b.points_month}`)),
         el("div", { class: "bar-track" }, el("div", { class: "bar-fill", style: `width:${pct}%` })),
-        el("div", { class: "muted small" }, `${t("level")} ${lv.i + 1}/${levels.length} · ` + (lv.next ? t("next_level", { n: lv.next.min - b.points, l: `${lv.next.icon} ${lvName(lv.next)}` }) : t("max_level"))),
-        el("div", { class: "medal-row" }, ...levels.map((l, k) => medal(l, k, b.points >= l.min))))));
+        el("div", { class: "muted small" }, lv.next ? t("next_level", { n: lv.next.min - b.points, l: `${lv.next.icon} ${lvName(lv.next)}` }) : t("max_level")),
+        el("div", { class: "small hero-stats" }, `${KIND_ICON.menage} ${b.jobs} ${t("jobs_count")} · 🛒 ${b.purchases ?? 0} · ⭐ ${b.five_stars}` + (b.bonuses ? ` · 🎁 ${b.bonuses}` : "")))));
+  }
+  // Tous les niveaux, du plus doux au légendaire
+  const me = isMenage() ? board[0] : null;
+  wrap.append(el("h3", {}, t("all_levels")), el("p", { class: "muted small" }, t("levels_hint")));
+  const grid = el("div", { class: "level-grid" });
+  levels.forEach((l, k) => {
+    const owners = board.filter((b) => b.points >= l.min);
+    const on = me ? me.points >= l.min : owners.length > 0;
+    grid.append(el("div", { class: "level-card" + (on ? " on" : "") }, medal(l, k, on, "large"),
+      el("div", { class: "lv-name" }, lvName(l)), el("div", { class: "muted small" }, `${t("level")} ${k + 1} · ${l.min} pts`),
+      !me && owners.length ? el("div", { class: "small" }, owners.map((o) => o.name).join(", ")) : null));
   });
+  wrap.append(grid);
+  // Comment gagner des points
+  wrap.append(el("h3", {}, t("how_to_earn")), el("div", { class: "earn-list" },
+    ...[["menage", "🧹"], ["checkin", "🔑"], ["arrosage", "💧"], ["autre", "🔧"], ["daily", "🛒"], ["five_stars", "⭐"]].map(([k, ic]) =>
+      el("div", { class: "earn" }, el("span", { class: "earn-ic" }, ic), el("span", {}, t("pts_" + k)), el("b", {}, `+${pts[k] ?? 0}`)))));
+  // Récompenses (primes spéciales)
+  const bon = (state.bonuses || []).filter((x) => !isMenage() || x.staff_id === state.myStaffId);
+  wrap.append(el("h3", {}, "🎁 " + t("rewards")));
+  if (!bon.length) wrap.append(el("p", { class: "muted" }, t("no_rewards")));
+  for (const x of bon) wrap.append(el("div", { class: "shop-row" }, el("span", { class: "medal", style: "--c:#e8c46c" }, "🎁"),
+    el("div", { class: "grow" }, el("div", { class: "who" }, (isMenage() ? "" : (staffName(x.staff_id) || "") + " · ") + fmtIDR(+x.amount_idr)),
+      el("div", { class: "muted small" }, [fmtDate(x.given_on, { day: "numeric", month: "long", year: "numeric" }), x.reason].filter(Boolean).join(" · ")))));
+  // Réglage des points (admin)
   if (isAdmin()) {
-    const f = el("form", { class: "plan-add pts-form" },
-      ...["menage", "arrosage", "autre", "daily", "five_stars"].map((k) => el("label", { class: "small" }, t("pts_" + k),
-        el("input", { type: "number", min: 0, step: 1, name: k, value: pts[k] ?? 0 }))),
-      el("button", { class: "ghost", type: "submit" }, t("save")));
+    const keys = ["menage", "checkin", "arrosage", "autre", "daily", "five_stars"];
+    const f = el("form", { class: "pts-form" }, ...keys.map((k) => el("label", { class: "small" }, t("pts_" + k),
+      el("input", { type: "number", min: 0, step: 1, name: k, value: pts[k] ?? 0 }))), el("button", { class: "ghost", type: "submit" }, t("save")));
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const np = Object.fromEntries(["menage", "arrosage", "autre", "daily", "five_stars"].map((k) => [k, +f[k].value || 0]));
+      const np = Object.fromEntries(keys.map((k) => [k, +f[k].value || 0]));
       const { error } = await sb.from("settings").upsert({ key: "gamification", value: { ...cfg, points: np } });
       if (error) return alert(t("refused", { e: error.message }));
       loadAll();
     });
-    card.append(el("details", {}, el("summary", { class: "small" }, t("points_settings")), f));
+    wrap.append(el("details", { class: "card" }, el("summary", {}, t("points_settings")), f));
   }
-  return card;
+  return wrap;
 }
-const KINDS = ["menage", "arrosage", "autre"];
-const KIND_ICON = { menage: "🧹", arrosage: "💧", autre: "🔧" };
-// Planning : travaux prévus hors séjour (arrosage…). Chacun voit tout ; le ménage s'inscrit lui-même.
-function planningCard() {
-  const card = el("div", { class: "card" }, el("h3", {}, "📅 " + t("planning")), el("p", { class: "muted small" }, t("planning_hint")));
-  const list = state.tasks.filter((x) => x.task_date >= todayStr).sort((a, b) => a.task_date.localeCompare(b.task_date));
-  if (!list.length) card.append(el("p", { class: "muted" }, t("planning_empty")));
-  const canEdit = (x) => isMember() || (isMenage() && x.staff_id === state.myStaffId);
-  for (const x of list) card.append(el("div", { class: "shop-row" },
-    el("div", { class: "grow" }, el("div", { class: "who" }, `${KIND_ICON[x.kind]} ${t("k_" + x.kind)} · ${fmtDate(x.task_date, { weekday: "long", day: "numeric", month: "long" })}`),
-      el("div", { class: "muted small" }, [x.staff_id ? "🧹 " + (staffName(x.staff_id) || "") : t("unassigned"), x.note].filter(Boolean).join(" · "))),
-    x.task_date === todayStr && (x.staff_id === state.myStaffId || isMember()) ? el("span", { class: "badge warn" }, t("today")) : null,
-    canEdit(x) ? el("button", { class: "link", "aria-label": t("delete"), onclick: async () => {
-      if (!confirm(t("confirm_delete"))) return;
-      const { error } = await sb.from("work_tasks").delete().eq("id", x.id);
-      if (error) return alert(t("refused", { e: error.message }));
-      loadAll();
-    } }, "🗑") : null));
-  if (isMenage() && !state.myStaffId) return card;
-  const f = el("form", { class: "plan-add" },
-    el("input", { type: "date", name: "task_date", value: todayStr, min: todayStr, required: true, "aria-label": t("date") }),
-    el("select", { name: "kind", "aria-label": t("work_kind") }, ...["arrosage", "menage", "autre"].map((k) => el("option", { value: k }, KIND_ICON[k] + " " + t("k_" + k)))),
-    isMenage() ? null : el("select", { name: "staff_id", "aria-label": t("staff") }, el("option", { value: "" }, t("unassigned")),
-      ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name))),
-    el("input", { name: "note", maxlength: 500, placeholder: t("daily_note") }),
-    el("button", { class: "primary", type: "submit" }, isMenage() ? "🙋 " + t("i_come") : t("shop_add")));
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const row = { task_date: f.task_date.value, kind: f.kind.value, note: f.note.value.trim() || null,
-      staff_id: isMenage() ? state.myStaffId : (f.staff_id.value ? +f.staff_id.value : null) };
-    const { error } = await sb.from("work_tasks").insert(row);
-    if (error) return alert(t("refused", { e: error.message }));
-    loadAll();
-  });
-  card.append(f);
-  return card;
-}
-// Côté ménage : « Je m'en occupe » sur un séjour libre, « Me retirer » sur le sien, le nom de l'autre sinon.
-function menageAssign(r) {
-  const claim = async (take) => {
-    const { error } = await sb.rpc("claim_cleaning", { p_res: r.id, p_take: take });
-    if (error) return alert(t("refused", { e: error.message }));
-    loadAll();
-  };
-  const me = state.myStaffId;
-  const others = [r.staff_id, r.staff_id2].filter((x) => x && x !== me).map((x) => el("span", { class: "badge" }, "🧹 " + (staffName(x) || "")));
-  const mine = hasStaff(r, me);
-  const full = r.staff_id && r.staff_id2;
-  return el("span", { class: "row" }, ...others,
-    mine ? el("span", { class: "badge ok" }, "🧹 " + t("me")) : null,
-    mine && !doneFor(r) ? el("button", { class: "link small", onclick: () => { if (confirm(t("unclaim_confirm"))) claim(false); } }, t("unclaim")) : null,
-    !mine && !full && me ? el("button", { class: "btn todo", onclick: () => claim(true) }, "🙋 " + (r.staff_id ? t("join") : t("claim"))) : null,
-    !r.staff_id && !me ? el("span", { class: "badge warn" }, t("unassigned")) : null);
-}
+
 function viewWork() {
   const wrap = el("section", { class: "tab" });
   wrap.append(el("h2", {}, t("work_title")));
   if (isMenage()) { const bb = bonusBanner(); if (bb) wrap.append(bb); }
+  // En haut : mes interventions du mois + mon badge (clic → onglet Badges)
   if (isMenage() && state.myStaffId) {
     const pref = todayStr.slice(0, 7);
     const n = state.reports.filter((w) => w.staff_id === state.myStaffId && w.report_date.startsWith(pref)).length;
-    wrap.append(el("div", { class: "kpis" }, kpi(t("jobs_this_month"), n, monthName(now.getFullYear(), now.getMonth()))));
+    const mine = (state.board || []).find((b) => b.staff_id === state.myStaffId);
+    wrap.append(el("div", { class: "kpis" }, kpi(t("jobs_this_month"), n, monthName(now.getFullYear(), now.getMonth())), miniBadge(mine)));
   }
-  // Séjours à venir et leur affectation
-  // Tout le monde voit toutes les affectations ; le ménage peut se positionner sur un séjour libre.
-  const upcoming = state.reservations.filter((r) => r.status !== "Annulée" && !r.is_block && r.end_date >= addDays(todayStr, -2))
+  // Séjours à venir : l'admin/associé affecte ; le ménage ne voit que les siens.
+  const upcoming = state.reservations.filter((r) => r.status !== "Annulée" && !r.is_block && r.end_date >= addDays(todayStr, -2)
+    && (!isMenage() || hasStaff(r, state.myStaffId)))
     .sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 30);
-  wrap.append(el("h3", {}, t("assigned")));
-  if (isMenage()) wrap.append(el("p", { class: "muted small" }, t("claim_hint")));
+  wrap.append(el("h3", {}, isMenage() ? t("my_jobs") : t("assigned")));
   const list = el("div", { class: "stay-list" });
   for (const r of upcoming) {
     const it = state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status };
     list.append(el("div", { class: "stay static" },
       el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
       el("div", {}, el("div", { class: "who" }, itemLabel(it)),
-        el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)} · ${nights(r.start_date, r.end_date)} ${t("nights")}`),
-        r.notes ? el("div", { class: "muted small" }, r.notes) : null),
-      el("div", { class: "right" }, isMember() ? assignSelect(r) : menageAssign(r),
+        el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)} · ${nights(r.start_date, r.end_date)} ${t("nights")}`)),
+      el("div", { class: "right" }, isFinance() ? assignSelect(r) : isMenage() ? null : el("span", { class: "badge" }, r.staff_id ? "🧹 " + staffNames(r) : t("unassigned")),
         doneFor(r) ? el("span", { class: "badge ok" }, "✓ " + t("job_done")) : null,
         isMember() ? el("button", { class: "link", onclick: () => openStay(it) }, "✎") : null)));
   }
-  if (!upcoming.length) list.append(el("p", { class: "muted" }, t("no_stays")));
+  if (!upcoming.length) list.append(el("p", { class: "muted" }, isMenage() ? t("no_my_jobs") : t("no_stays")));
   wrap.append(list);
-  // Points : admin et associé voient les deux ; le ménage ne voit que les siens (filtré par la base).
-  if (isFinance() || isMenage()) wrap.append(pointsCard());
-  wrap.append(planningCard());
-  // Formulaire du rapport du jour
+  if (isFinance()) wrap.append(el("p", { class: "small" }, el("button", { class: "link", onclick: () => { state.tab = "badges"; renderAll(); } }, "🏆 " + t("see_badges") + " ›")));
+  // Formulaire « Travail accompli »
   if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
-  const f = el("form", { class: "card form" });
-  const check = (name, vals, prefix, cur = []) => el("div", { class: "checks" },
-    ...vals.map((v) => el("label", { class: "inline" }, el("input", { type: "checkbox", name, value: v, checked: cur.includes(v) }), t(prefix + v))));
-  const radio = (name, vals, prefix) => el("div", { class: "checks" },
-    ...vals.map((v) => el("label", { class: "inline" }, el("input", { type: "radio", name, value: v }), t(prefix + v))));
-  const stays = state.reservations.filter((r) => r.status !== "Annulée" && r.end_date >= addDays(todayStr, -7) && r.start_date <= addDays(todayStr, 7)
-    && !r.is_block && (!isMenage() || hasStaff(r, state.myStaffId) || !r.staff_id || !r.staff_id2));
-  const kindBox = el("div", { class: "checks kind-pick" }, ...KINDS.map((k) => el("label", { class: "chip check" },
-    el("input", { type: "radio", name: "kind", value: k, checked: k === "menage", onchange: () => toggleKind() }), KIND_ICON[k] + " " + t("k_" + k))));
-  f.append(el("h3", {}, t("report_today")), kindBox, el("div", { class: "grid" },
-    el("label", {}, t("date"), el("input", { type: "date", name: "report_date", value: todayStr, required: true })),
-    isMenage() ? el("input", { type: "hidden", name: "staff_id", value: state.myStaffId }) :
-      el("label", {}, t("staff"), el("select", { name: "staff_id", required: true }, ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name)))),
-    el("label", { class: "only-menage" }, t("stay"), el("select", { name: "reservation_id" }, el("option", { value: "" }, t("none_stay")),
-      ...stays.map((r) => el("option", { value: r.id }, `${r.guest_name || r.platform} (${fmtDate(r.start_date)} → ${fmtDate(r.end_date)})`))))),
-    el("div", { class: "only-menage" }, el("h4", {}, t("villa_state")), radio("villa_state", VS, "vs_"),
-      el("h4", {}, t("guest_mood")), radio("guest_mood", GM, "gm_"),
-      el("h4", {}, t("beds")), check("beds", BEDS, "b_"),
-      el("h4", {}, t("cleaning")), check("cleaning", CLEAN, "c_")),
-    el("h4", {}, t("outdoor")), check("outdoor", OUT, "o_"),
-    el("label", {}, t("report_notes"), el("textarea", { name: "notes", rows: 3, maxlength: 2000 })));
-  // Arrosage / autre : pas de séjour ni de checklist ménage, seulement l'extérieur et les notes.
-  const toggleKind = () => {
-    const k = f.querySelector("input[name=kind]:checked")?.value || "menage";
-    f.querySelectorAll(".only-menage").forEach((n) => (n.hidden = k !== "menage"));
-  };
-  setTimeout(toggleKind);
-  const msg = el("p", { class: "msg" });
-  f.append(el("p", { class: "muted small" }, t("done_hint")), msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fd = new FormData(f);
-    const kind = fd.get("kind") || "menage";
-    const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind,
-      reservation_id: kind === "menage" && fd.get("reservation_id") ? +fd.get("reservation_id") : null,
-      villa_state: fd.get("villa_state") || null, guest_mood: fd.get("guest_mood") || null,
-      beds: fd.getAll("beds"), cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor"), notes: fd.get("notes") || null };
-    if (kind !== "menage") Object.assign(row, { villa_state: null, guest_mood: null, beds: [], cleaning: [] });
-    const { error } = await sb.from("work_reports").upsert(row, { onConflict: "staff_id,report_date,kind" });
-    msg.classList.toggle("ok", !error);
-    msg.textContent = error ? t("refused", { e: error.message }) : t("report_saved");
-    if (!error) setTimeout(loadAll, 600);
-  });
-  wrap.append(f);
+  wrap.append(workForm());
   // Rapports récents
   wrap.append(el("h3", {}, t("recent_reports")));
   const reps = state.reports.filter((x) => !isMenage() || x.staff_id === state.myStaffId).slice(0, 30);
   if (!reps.length) wrap.append(el("p", { class: "muted" }, t("no_reports")));
   for (const x of reps) {
     const res = state.reservations.find((r) => r.id === x.reservation_id);
-    wrap.append(el("div", { class: "card small" },
-      el("b", {}, `${KIND_ICON[x.kind || "menage"]} ${fmtDate(x.report_date)} · ${staffName(x.staff_id) || ""}`), res ? ` · ${res.guest_name || res.platform}` : "",
-      el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null].filter(Boolean).join(" · ")),
-      el("div", { class: "muted" }, [...x.beds.map((v) => t("b_" + v)), ...x.cleaning.map((v) => t("c_" + v)), ...x.outdoor.map((v) => t("o_" + v))].join(", ")),
+    const k = x.kind || "menage";
+    const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
+      : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
+    wrap.append(el("div", { class: "card small report" },
+      el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`), res ? ` · ${res.guest_name || res.platform}` : "",
+      el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
+        x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
+      items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
       x.notes ? el("div", { class: "warn-text" }, "⚠ " + x.notes) : null));
   }
   return wrap;
+}
+
+// « Travail accompli » : 4 types, chacun avec ses propres champs.
+function workForm() {
+  const f = el("form", { class: "card form work-form" });
+  const check = (name, vals, prefix) => el("div", { class: "checks" },
+    ...vals.map((v) => el("label", { class: "chip check" }, el("input", { type: "checkbox", name, value: v }), t(prefix + v))));
+  const radio = (name, vals, prefix) => el("div", { class: "checks" },
+    ...vals.map((v) => el("label", { class: "chip check" }, el("input", { type: "radio", name, value: v }), t(prefix + v))));
+  const stays = state.reservations.filter((r) => r.status !== "Annulée" && r.end_date >= addDays(todayStr, -7) && r.start_date <= addDays(todayStr, 7)
+    && !r.is_block && (!isMenage() || hasStaff(r, state.myStaffId) || !r.staff_id));
+  const staySel = (name) => el("select", { name }, el("option", { value: "" }, t("none_stay")),
+    ...stays.map((r) => el("option", { value: r.id }, `${r.guest_name || t("unknown_name_short", { p: r.platform })} (${fmtDate(r.start_date)} → ${fmtDate(r.end_date)})`)));
+  const sec = (k, ...children) => el("div", { class: "kind-sec", "data-k": k }, ...children);
+  const kindBox = el("div", { class: "checks kind-pick" }, ...KINDS.map((k) => el("label", { class: "chip check big-chip" },
+    el("input", { type: "radio", name: "kind", value: k, checked: k === "menage", onchange: () => toggle() }), KIND_ICON[k] + " " + t("k_" + k))));
+  f.append(el("h3", {}, t("report_today")), kindBox,
+    el("div", { class: "grid" },
+      el("label", {}, t("date"), el("input", { type: "date", name: "report_date", value: todayStr, required: true })),
+      sec("arrosage checkin", el("label", {}, t("time"), el("input", { type: "time", name: "report_time" }))),
+      isMenage() ? el("input", { type: "hidden", name: "staff_id", value: state.myStaffId }) :
+        el("label", {}, t("staff"), el("select", { name: "staff_id", required: true }, ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name)))),
+      sec("menage checkin", el("label", {}, t("stay"), staySel("reservation_id")))),
+    // Ménage
+    sec("menage", el("h4", {}, t("villa_state")), radio("villa_state", VS, "vs_"),
+      el("h4", {}, t("beds")), check("beds", BEDS, "b_"),
+      el("h4", {}, t("cleaning")), check("cleaning", CLEAN, "c_"),
+      el("h4", {}, t("outdoor")), check("outdoor_m", OUT, "o_"),
+      el("h4", {}, t("guest_mood")), radio("guest_mood_m", GM, "gm_")),
+    // Check-in
+    sec("checkin", el("div", { class: "grid" },
+        el("label", {}, t("adults"), el("input", { type: "number", name: "adults", min: 0, max: 30, inputmode: "numeric" })),
+        el("label", {}, t("children"), el("input", { type: "number", name: "children", min: 0, max: 30, inputmode: "numeric" }))),
+      el("h4", {}, t("travellers")), radio("guest_mood_c", GM, "gm_")),
+    // Arrosage
+    sec("arrosage", el("h4", {}, t("watered_zones")), check("water", WATER, "w_"),
+      el("h4", {}, "+ " + t("extra_work")), el("div", { class: "checks" },
+        el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "prune", value: "taille" }), "✂️ " + t("w_taille")))),
+    el("label", {}, el("span", { class: "notes-label" }, t("report_notes")), el("textarea", { name: "notes", rows: 3, maxlength: 2000 })));
+  const NOTE_HINT = { menage: "notes_menage", checkin: "notes_checkin", arrosage: "notes_arrosage", autre: "notes_autre" };
+  const toggle = () => {
+    const k = f.querySelector("input[name=kind]:checked")?.value || "menage";
+    f.querySelectorAll(".kind-sec").forEach((n) => (n.hidden = !n.dataset.k.split(" ").includes(k)));
+    f.querySelector(".notes-label").textContent = t(NOTE_HINT[k]);
+  };
+  setTimeout(toggle);
+  const msg = el("p", { class: "msg" });
+  f.append(msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const kind = fd.get("kind") || "menage";
+    const num = (k) => (fd.get(k) === "" || fd.get(k) == null ? null : +fd.get(k));
+    const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind, notes: fd.get("notes") || null,
+      reservation_id: null, report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
+    if (kind === "menage") Object.assign(row, { reservation_id: num("reservation_id"), villa_state: fd.get("villa_state") || null,
+      guest_mood: fd.get("guest_mood_m") || null, beds: fd.getAll("beds"), cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor_m") });
+    if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), report_time: fd.get("report_time") || null,
+      adults: num("adults"), children: num("children"), guest_mood: fd.get("guest_mood_c") || null });
+    if (kind === "arrosage") Object.assign(row, { report_time: fd.get("report_time") || null, outdoor: [...fd.getAll("water"), ...fd.getAll("prune")] });
+    const { error } = await sb.from("work_reports").upsert(row, { onConflict: "staff_id,report_date,kind" });
+    msg.classList.toggle("ok", !error);
+    msg.textContent = error ? t("refused", { e: error.message }) : t("report_saved");
+    if (!error) setTimeout(loadAll, 600);
+  });
+  return f;
 }
 
 // =====================================================================
@@ -890,7 +920,7 @@ function revColumns() {
     { k: "stays", h: t("stays"), v: (r) => r.stays, f: (v) => v },
     { k: "occ", h: t("occupancy"), v: (r) => r.occ, f: fmtPct, tot: (rs) => { const n = rs.reduce((a, r) => a + r.nights, 0), d = rs.reduce((a, r) => a + r.days, 0); return d ? n / d : 0; } },
     ...PLATFORMS.map((p) => ({ k: "p:" + p, h: p, v: (r) => r.by[p], f: idr })),
-    { k: "total", h: t("total_idr"), v: (r) => r.totalIdr, f: fmtIDR },
+    { k: "total", h: t("gross_idr_h"), v: (r) => r.totalIdr, f: fmtIDR },
     { k: "comm", h: t("commissions"), v: commOf, f: idr },
     { k: "salary", h: t("salaries"), v: (r) => r.salaryIdr, f: idr },
     { k: "bonus", h: t("bonuses"), v: (r) => r.bonusIdr, f: idr },
@@ -899,20 +929,22 @@ function revColumns() {
     { k: "fixed", h: t("fixed_costs"), v: (r) => r.elecIdr + r.internetIdr, f: idr },
     { k: "tax", h: t("taxes"), v: (r) => r.taxIdr, f: idr },
     { k: "charges", h: t("charges"), v: (r) => r.chargesIdr, f: idr },
-    { k: "net", h: t("net_after"), v: (r) => r.netIdr, f: fmtIDR },
-    { k: "eur", h: t("total_eur"), v: (r) => r.eur, f: fmtEUR, b: true },
-    { k: "neteur", h: t("net_after_eur"), v: (r) => r.netEur, f: fmtEUR, b: true },
+    { k: "net", h: t("net_idr_h"), v: (r) => r.netIdr, f: fmtIDR },
+    { k: "eur", h: t("gross_eur_h"), v: (r) => r.eur, f: fmtEUR, b: true },
+    { k: "neteur", h: t("net_eur_h"), v: (r) => r.netEur, f: fmtEUR, b: true },
   ];
 }
 function loadColPrefs(cols) {
   let pr = {};
-  try { pr = JSON.parse(store.get("rev_cols") || "{}"); } catch {}
+  try { pr = JSON.parse(store.get("rev_cols2") || "{}"); } catch {}
   const keys = cols.map((c) => c.k);
-  const order = (pr.order || []).filter((k) => keys.includes(k));
+  // Par défaut : mois, séjours, occupation, brut IDR / EUR, net IDR / EUR.
+  const DEF = ["stays", "occ", "total", "eur", "net", "neteur"];
+  const order = (pr.order || [...DEF, ...keys.filter((k) => !DEF.includes(k))]).filter((k) => keys.includes(k));
   for (const k of keys) if (!order.includes(k)) order.push(k);
-  return { order, hidden: (pr.hidden || ["salary", "fixed", "tax"]).filter((k) => keys.includes(k)) };
+  return { order, hidden: (pr.hidden || keys.filter((k) => !DEF.includes(k))).filter((k) => keys.includes(k)) };
 }
-const saveColPrefs = (pr) => store.set("rev_cols", JSON.stringify(pr));
+const saveColPrefs = (pr) => store.set("rev_cols2", JSON.stringify(pr));
 
 function viewRevenue() {
   const y = state.year;
@@ -955,7 +987,7 @@ function viewRevenue() {
         el("button", { type: "button", class: "mini", disabled: i === 0, "aria-label": "↑", onclick: () => { moveCol(pr, k, -1); state.colOpen = true; renderAll(); } }, "↑"),
         el("button", { type: "button", class: "mini", disabled: i === pr.order.length - 1, "aria-label": "↓", onclick: () => { moveCol(pr, k, 1); state.colOpen = true; renderAll(); } }, "↓"));
     }),
-    el("button", { type: "button", class: "link", onclick: () => { store.set("rev_cols", ""); state.colOpen = true; renderAll(); } }, t("reset_cols"))));
+    el("button", { type: "button", class: "link", onclick: () => { store.set("rev_cols2", ""); state.colOpen = true; renderAll(); } }, t("reset_cols"))));
   if (state.colOpen) { colBox.open = true; state.colOpen = false; }
   wrap.append(el("div", { class: "filters" },
     el("label", {}, t("from_month"), fromSel), el("label", {}, t("to_month"), toSel),
@@ -1060,46 +1092,40 @@ function viewCharges() {
   wrap.append(el("div", { class: "toolbar" }, ...yearNav(t("charges_title", { y }))));
   const { rows } = computeYear(y);
   const staff = state.staff.filter((s) => s.active);
-  const fixed = state.settings.fixed_salaries || {};
-  const monthlyPay = state.settings.monthly_salaries || {};
   wrap.append(balanceCards(staff));
   if (isAdmin()) wrap.append(bonusCard(staff));
-  const salOf = (sid, m) => state.salaries.find((s) => s.staff_id === sid && s.month === `${y}-${String(m + 1).padStart(2, "0")}-01`);
-  wrap.append(el("p", { class: "muted small" }, t("salary_hint")));
+  // Colonnes (choix gardé dans le navigateur) ; une colonne entièrement à zéro est masquée.
+  const eurOf = (r) => r.chargesIdr / (r.rate || state.fallbackRate);
+  const cols = [
+    ...staff.flatMap((s) => [
+      { k: "n:" + s.id, h: `${s.name} · ${t("jobs_count")}`, v: (r) => r.interventions?.[s.id] || 0, f: (v) => v || "–", c: true },
+      { k: "s:" + s.id, h: `${s.name} · ${t("salary")}`, v: (r) => r.salaryBy?.[s.id] || 0, f: (v) => (v ? fmtIDR(v) : "–") }]),
+    { k: "bonus", h: "🎁 " + t("bonuses"), v: (r) => r.bonusIdr, f: (v) => (v ? fmtIDR(v) : "–") },
+    { k: "fixed", h: t("fixed_charges"), v: (r) => r.elecIdr + r.internetIdr, f: (v) => (v ? fmtIDR(v) : "–") },
+    { k: "daily", h: t("tab_daily"), v: (r) => r.dailyIdr, f: (v) => (v ? fmtIDR(v) : "–") },
+    { k: "total", h: t("total") + " IDR", v: (r) => r.chargesIdr, f: fmtIDR, b: true, keep: true },
+    { k: "eur", h: t("total") + " EUR", v: eurOf, f: fmtEUR, b: true, keep: true }];
+  let hidden = null;
+  try { hidden = JSON.parse(store.get("chg_cols") || "null"); } catch {}
+  hidden = hidden || ["bonus"];
+  // Mois affichés : le mois en cours et le précédent ; la flèche montre tout l'historique de l'année.
+  const curY = now.getFullYear(), curM = now.getMonth();
+  const all = state.chgAll || y !== curY;
+  const months = all ? rows.filter((r) => y < curY || r.month <= curM) : rows.filter((r) => r.month === curM || r.month === curM - 1);
+  const visible = cols.filter((c) => !hidden.includes(c.k) && (c.keep || rows.some((r) => +c.v(r))));
   const tb = el("tbody");
-  for (let m = 0; m < 12; m++) {
-    const r = rows[m];
-    tb.append(el("tr", {}, el("td", {}, monthName(y, m)),
-      ...staff.flatMap((s) => {
-        const inp = el("input", { type: "number", step: 10000, class: "cell-input", value: salOf(s.id, m)?.amount_idr ?? "", placeholder: t("adjustment") });
-        inp.addEventListener("change", async () => {
-          const month = `${y}-${String(m + 1).padStart(2, "0")}-01`;
-          const { error } = inp.value === "" ? await sb.from("staff_salaries").delete().eq("staff_id", s.id).eq("month", month)
-            : await sb.from("staff_salaries").upsert({ staff_id: s.id, month, amount_idr: +inp.value });
-          inp.classList.toggle("saved", !error); if (!error) setTimeout(loadAll, 400);
-        });
-        const n = r.interventions?.[s.id] || 0;
-        return [el("td", { class: "num-c" }, el("b", {}, n)),
-          el("td", {}, el("div", { class: "small" }, `${n} × ${fmtIDR(+fixed[s.id] || 0)}`
-            + (+monthlyPay[s.id] && r.salaryBy?.[s.id] >= +monthlyPay[s.id] ? ` + ${t("fixed_short")} ${fmtIDR(+monthlyPay[s.id])}` : "") + " = ",
-            el("b", {}, fmtIDR(r.salaryBy?.[s.id] || 0))), inp)];
-      }),
-      el("td", {}, r.bonusIdr ? fmtIDR(r.bonusIdr) : "–"),
-      el("td", {}, r.dailyIdr ? fmtIDR(r.dailyIdr) : "–"), el("td", {}, r.elecIdr ? fmtIDR(r.elecIdr) : "–"),
-      el("td", {}, r.internetIdr ? fmtIDR(r.internetIdr) : "–"), el("td", {}, r.expensesIdr ? fmtIDR(r.expensesIdr) : "–"),
-      el("td", {}, r.taxIdr ? fmtIDR(r.taxIdr) : "–"), el("td", {}, el("b", {}, fmtIDR(r.chargesIdr)))));
-  }
-  const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
-  wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
-    el("thead", {}, el("tr", {}, el("th", {}, t("month")),
-      ...staff.flatMap((s) => [el("th", {}, `${s.name} · ${t("jobs_count")}`), el("th", {}, `${s.name} · ${t("salary")}`)]),
-      el("th", {}, "🎁 " + t("bonuses")), el("th", {}, t("tab_daily")), el("th", {}, t("electricity")), el("th", {}, t("internet")), el("th", {}, t("tab_purchases")),
-      el("th", {}, t("taxes")), el("th", {}, t("total")))), tb,
-    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")),
-      ...staff.flatMap((s) => [el("td", { class: "num-c" }, rows.reduce((a, r) => a + (r.interventions?.[s.id] || 0), 0)),
-        el("td", {}, fmtIDR(rows.reduce((a, r) => a + (r.salaryBy?.[s.id] || 0), 0)))]),
-      el("td", {}, fmtIDR(sum("bonusIdr"))), el("td", {}, fmtIDR(sum("dailyIdr"))), el("td", {}, fmtIDR(sum("elecIdr"))), el("td", {}, fmtIDR(sum("internetIdr"))),
-      el("td", {}, fmtIDR(sum("expensesIdr"))), el("td", {}, fmtIDR(sum("taxIdr"))), el("td", {}, fmtIDR(sum("chargesIdr"))))))));
+  for (const r of [...months].reverse()) tb.append(el("tr", { class: r.month === curM && y === curY ? "cur" : "" },
+    el("td", {}, monthName(y, r.month)), ...visible.map((c) => el("td", { class: c.c ? "num-c" : "" }, c.b ? el("b", {}, c.f(c.v(r))) : c.f(c.v(r))))));
+  const picker = el("details", { class: "colpick" }, el("summary", {}, "☰ " + t("columns")), el("div", { class: "colpanel" },
+    ...cols.filter((c) => !c.keep).map((c) => el("label", { class: "inline colrow" }, el("input", { type: "checkbox", checked: !hidden.includes(c.k), onchange: (e) => {
+      hidden = e.target.checked ? hidden.filter((x) => x !== c.k) : [...hidden, c.k];
+      store.set("chg_cols", JSON.stringify(hidden)); renderAll();
+    } }), c.h)), el("p", { class: "muted small" }, t("zero_cols_hidden"))));
+  wrap.append(el("div", { class: "filters" }, el("h3", {}, t("charges_by_month")), el("span", { class: "spacer" }), picker),
+    el("div", { class: "table-wrap" }, el("table", { class: "rev charges" },
+      el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...visible.map((c) => el("th", {}, c.h)))), tb)));
+  if (y === curY) wrap.append(el("button", { class: "link history-toggle", onclick: () => { state.chgAll = !state.chgAll; renderAll(); } },
+    state.chgAll ? "▴ " + t("hide_history") : "▾ " + t("show_history")));
   wrap.append(chargesSettings(staff));
   return wrap;
 }
@@ -1223,16 +1249,15 @@ function chargesSettings(staff) {
   const s = state.settings, fixed = s.fixed_salaries || {};
   const ro = !isFinance();
   const num = (name, value, step = 1000, extra = {}) => el("input", { type: "number", name, min: 0, step, value, disabled: ro, ...extra });
-  const f = el("form", { class: "card form" }, el("h3", {}, t("settings_title")),
+  const f = el("form", { class: "card form" }, el("h3", {}, t("fixed_charges")),
     el("h4", {}, t("fixed_costs_month")), el("div", { class: "grid" },
       el("label", {}, t("electricity") + " (IDR / " + t("per_month") + ")", num("elec", +s.electricity_idr || 0)),
-      el("label", {}, t("internet") + " (IDR / " + t("per_month") + ")", num("internet", +s.internet_idr || 0)),
-      el("label", {}, t("invest_eur"), num("invest", +(s.investment?.amount) || 0, 100))),
+      el("label", {}, t("internet") + " (IDR / " + t("per_month") + ")", num("internet", +s.internet_idr || 0))),
     el("h4", {}, t("fixed_salary_title")), el("div", { class: "grid" },
       ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_job")})`, num("fx_" + x.id, fixed[x.id] ?? "", 10000)))),
     el("h4", {}, t("monthly_salary_title")), el("p", { class: "muted small" }, t("monthly_salary_hint")), el("div", { class: "grid" },
       ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_month")})`, num("mo_" + x.id, (s.monthly_salaries || {})[x.id] ?? "", 10000)))),
-    el("h4", {}, t("taxes")), el("div", { class: "grid" },
+    el("h4", {}, t("taxes")), el("p", { class: "muted small" }, t("tax_hint")), el("div", { class: "grid" },
       el("label", {}, t("tax_rate"), num("tax", +s.tax_rate_pct || 0, "0.1", { max: 100 }))));
   const msg = el("p", { class: "msg ok" });
   f.append(msg, ro ? el("p", { class: "muted small" }, t("admin_only")) : el("button", { class: "primary", type: "submit" }, t("save")));
@@ -1242,7 +1267,6 @@ function chargesSettings(staff) {
     for (const x of staff) { const v = f["fx_" + x.id].value; if (v !== "") val[x.id] = +v; }
     const { error } = await sb.from("settings").upsert([
       { key: "electricity_idr", value: +f.elec.value || 0 }, { key: "internet_idr", value: +f.internet.value || 0 },
-      { key: "investment", value: { amount: +f.invest.value || 0, currency: "EUR" } },
       { key: "fixed_salaries", value: { ...fixed, ...val } }, { key: "tax_rate_pct", value: +f.tax.value || 0 },
       { key: "monthly_salaries", value: Object.fromEntries(staff.map((x) => [x.id, +f["mo_" + x.id].value || 0])) }]);
     msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
@@ -1277,7 +1301,18 @@ function viewPurchases() {
       el("td", {}, el("span", { class: "badge" + (ok ? "" : " warn") }, ok ? t("done_p") : t("todo"))),
       el("td", {}, href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, t("open_link") + " ↗") : "")));
   }
-  wrap.append(el("div", { class: "kpis" }, kpi(t("total_confirmed"), fmtIDR(done), fmtEUR(doneE)), kpi(t("total_todo"), fmtIDR(todo), fmtEUR(todoE))));
+  // Investissement total (ce n'est pas une charge) : sert au rendement locatif dans Revenus.
+  const inv = +(state.settings.investment?.amount) || 0;
+  const invInput = el("input", { type: "number", min: 0, step: 100, value: inv, disabled: !isAdmin(), "aria-label": t("invest_eur") });
+  const invMsg = el("span", { class: "msg ok small" });
+  wrap.append(el("div", { class: "kpis" },
+    el("div", { class: "kpi invest-kpi" }, el("div", { class: "muted small" }, t("invest_total")), el("div", { class: "big" }, fmtEUR(inv)),
+      isAdmin() ? el("div", { class: "row" }, invInput, el("button", { class: "ghost small-btn", onclick: async () => {
+        const { error } = await sb.from("settings").upsert({ key: "investment", value: { amount: +invInput.value || 0, currency: "EUR" } });
+        invMsg.textContent = error ? t("refused", { e: error.message }) : "✓"; if (!error) setTimeout(loadAll, 300);
+      } }, t("save")), invMsg) : null,
+      el("div", { class: "muted small" }, t("invest_hint"))),
+    kpi(t("total_confirmed"), fmtIDR(done), fmtEUR(doneE)), kpi(t("total_todo"), fmtIDR(todo), fmtEUR(todoE))));
   const years = Object.keys(byYear).sort().reverse();
   if (years.length) wrap.append(el("h3", {}, t("confirmed_by_year")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
     el("thead", {}, el("tr", {}, ...[t("year"), t("count"), "IDR", "EUR"].map((h) => el("th", {}, h)))),
@@ -1341,67 +1376,31 @@ function openPurchase(p) {
 // =====================================================================
 // Achats quotidiens (ménage + admin)
 // =====================================================================
+// Achat quotidien : un seul formulaire (« À acheter » ou « Payé »), la liste à acheter, puis les achats du mois.
 function viewDaily() {
   const wrap = el("section", { class: "tab" });
+  const seeCost = isFinance() || isMenage();
+  // Le ménage ne voit que le mois en cours ; l'admin et l'associé peuvent remonter l'historique.
+  if (!isFinance()) state.dailyMonth = todayStr.slice(0, 7);
   const m = state.dailyMonth || (state.dailyMonth = todayStr.slice(0, 7));
   const [yy, mm] = m.split("-").map(Number);
   const shift = (d) => { const x = new Date(yy, mm - 1 + d, 1); state.dailyMonth = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; renderAll(); };
-  const canWrite = isAdmin() || isMenage();
-  const mine = (d) => isAdmin() || (isMenage() && d.created_by === state.profile.id);
-  wrap.append(shoppingCard());
-  if (!isFinance() && !isMenage()) return wrap; // gestionnaire : pas de montants
-  wrap.append(el("div", { class: "toolbar" },
-    el("button", { onclick: () => shift(-1), "aria-label": "‹" }, "‹"),
-    el("h2", {}, new Date(yy, mm - 1, 1).toLocaleDateString(loc(), { month: "long", year: "numeric" })),
-    el("button", { onclick: () => shift(1), "aria-label": "›" }, "›")));
+  const monthTitle = new Date(yy, mm - 1, 1).toLocaleDateString(loc(), { month: "long", year: "numeric" });
   const list = state.daily.filter((d) => d.bought_on.startsWith(m));
   const total = list.reduce((a, d) => a + (+d.cost_idr || 0), 0);
-  wrap.append(el("div", { class: "kpis" }, kpi(t("daily_total"), fmtIDR(total), `${list.length} ${t("items")}`)));
-  if (canWrite) wrap.append(dailyForm(null));
-  else wrap.append(el("p", { class: "muted small" }, t("daily_ro")));
-  const box = el("div", { class: "stay-list" });
-  if (!list.length) box.append(el("p", { class: "muted" }, t("daily_empty")));
-  for (const d of list) box.append(el("div", { class: "stay static" },
-    el("span", { class: "bar", style: "background:var(--accent)" }),
-    el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.paid_by ? ` · ${t("paid_by_n", { n: d.paid_by })}` : "", d.notes ? ` · ${d.notes}` : "")),
-    el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)),
-      mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null)));
-  wrap.append(box);
-  return wrap;
-}
-// Cases à cocher en pastilles (plusieurs articles d'un coup).
-const checkChips = (items, onchange) => el("div", { class: "quick" }, ...items.map((q) =>
-  el("label", { class: "chip check" }, el("input", { type: "checkbox", value: q, onchange }), q)));
-const checkedOf = (box) => [...box.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value);
-
-// ---------- Liste de courses (tout le monde) ----------
-const fmtStamp = (ts) => new Date(ts).toLocaleString(loc(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-function shoppingCard() {
-  const card = el("div", { class: "card shop" });
   const open = state.shopping.filter((x) => !x.done_at).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const done = state.shopping.filter((x) => x.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 15);
-  const seeCost = isFinance() || isMenage();
-  card.append(el("h3", {}, "🛒 " + t("shop_title") + (open.length ? ` (${open.length})` : "")));
-  const chips = checkChips(t("daily_quick").filter((q) => q !== t("other_item")));
-  const f = el("form", { class: "shop-add" },
-    el("input", { name: "label", maxlength: 200, placeholder: t("shop_placeholder"), list: "daily-list-shop", "aria-label": t("shop_item") }),
-    el("input", { name: "note", maxlength: 500, placeholder: t("shop_note_ph"), "aria-label": t("daily_note") }),
-    el("button", { class: "primary", type: "submit" }, t("shop_add")),
-    el("datalist", { id: "daily-list-shop" }, ...t("daily_quick").map((q) => el("option", { value: q }))));
-  const msg = el("p", { class: "msg" });
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    // Une ligne par case cochée, plus l'article tapé s'il y en a un.
-    const labels = [...checkedOf(chips), ...(f.label.value.trim() ? [f.label.value.trim()] : [])];
-    if (!labels.length) return (msg.textContent = t("shop_pick"));
-    const note = f.note.value.trim() || null;
-    const { error } = await sb.from("shopping_list").insert(labels.map((label) => ({ label, note })));
-    if (error) return (msg.textContent = t("refused", { e: error.message }));
-    msg.textContent = ""; f.reset(); chips.querySelectorAll("input").forEach((c) => (c.checked = false)); loadAll();
-  });
-  card.append(el("p", { class: "muted small" }, t("shop_tick_hint")), chips, f, msg);
+  wrap.append(el("div", { class: "toolbar" },
+    isFinance() ? el("button", { onclick: () => shift(-1), "aria-label": "‹" }, "‹") : null,
+    el("h2", {}, t("tab_daily") + " · " + monthTitle),
+    isFinance() ? el("button", { onclick: () => shift(1), "aria-label": "›" }, "›") : null));
+  // Total en haut
+  wrap.append(el("div", { class: "kpis" },
+    seeCost ? kpi(t("daily_total"), fmtIDR(total), `${list.length} ${t("items")}`) : null,
+    kpi(t("to_buy_count"), open.length, open.length ? open.slice(0, 3).map((x) => x.label).join(", ") + (open.length > 3 ? "…" : "") : t("shop_empty"))));
+  wrap.append(addPurchaseForm());
+  // À acheter
+  const card = el("div", { class: "card shop" }, el("h3", {}, "🛒 " + t("shop_title") + (open.length ? ` (${open.length})` : "")));
   if (!open.length) card.append(el("p", { class: "muted small" }, t("shop_empty")));
-  // Plusieurs articles achetés ensemble : on les coche, puis un seul prix total.
   const groupBtn = el("button", { class: "btn todo", disabled: true, onclick: () => {
     const ids = [...card.querySelectorAll("input.pick:checked")].map((c) => +c.value);
     openShopValidate(open.filter((x) => ids.includes(x.id)));
@@ -1417,18 +1416,68 @@ function shoppingCard() {
       el("div", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
     el("button", { class: "btn todo", title: t("shop_to_buy_hint"), onclick: () => openShopValidate([x]) }, "🛒 " + t("shop_to_buy")),
     el("button", { class: "link", title: t("edit"), "aria-label": t("edit"), onclick: () => openShopEdit(x) }, "✎")));
-  if (done.length) {
-    const d = el("details", {}, el("summary", {}, `${t("shop_done_title")} (${done.length})`));
-    for (const x of done) d.append(el("div", { class: "shop-row done" },
-      el("div", { class: "grow" }, el("div", { class: "who" }, "✓ " + x.label), x.note ? el("div", { class: "small" }, x.note) : null,
-        el("div", { class: "muted small" }, t("shop_done_by", { n: x.done_by_name || "?", d: fmtStamp(x.done_at) }),
-          " · ", t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
-      x.paid_by ? el("span", { class: "muted small" }, t("paid_by_n", { n: x.paid_by })) : null,
-      seeCost && x.cost_idr != null ? el("b", {}, fmtIDR(+x.cost_idr)) : x.daily_purchase_id ? el("span", { class: "muted small" }, t("shop_grouped")) : null,
-      el("span", { class: "btn ok static" }, "✓ " + t("shop_bought"))));
-    card.append(d);
-  }
-  return card;
+  wrap.append(card);
+  if (!seeCost) return wrap; // gestionnaire : pas de montants
+  // Achats du mois (payés)
+  const mine = (d) => isAdmin() || (isMenage() && d.created_by === state.profile.id);
+  wrap.append(el("h3", {}, "✓ " + t("paid_this_month")));
+  const box = el("div", { class: "stay-list" });
+  if (!list.length) box.append(el("p", { class: "muted" }, t("daily_empty")));
+  for (const d of list) box.append(el("div", { class: "stay static" },
+    el("span", { class: "bar", style: "background:var(--ok)" }),
+    el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.paid_by ? ` · ${t("paid_by_n", { n: d.paid_by })}` : "", d.notes ? ` · ${d.notes}` : "")),
+    el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)),
+      mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null)));
+  wrap.append(box);
+  return wrap;
+}
+// Cases à cocher en pastilles (plusieurs articles d'un coup).
+const checkChips = (items, onchange) => el("div", { class: "quick" }, ...items.map((q) =>
+  el("label", { class: "chip check" }, el("input", { type: "checkbox", value: q, onchange }), q)));
+const checkedOf = (box) => [...box.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value);
+const fmtStamp = (ts) => new Date(ts).toLocaleString(loc(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+// Formulaire unique : on coche / tape les articles, puis « À acheter » ou « Payé » (prix + qui a payé).
+function addPurchaseForm() {
+  const chips = checkChips(t("daily_quick").filter((q) => q !== t("other_item")));
+  const payBox = el("div", { class: "grid pay-box", hidden: true },
+    el("label", {}, t("price_total_idr"), el("input", { type: "number", name: "cost", min: 0, step: 500, inputmode: "numeric" })),
+    el("label", {}, t("paid_by"), payerSelect(null)));
+  const f = el("form", { class: "card form add-purchase" }, el("h3", {}, "➕ " + t("add_purchase_title")),
+    el("div", { class: "seg status-seg" },
+      el("label", {}, el("input", { type: "radio", name: "status", value: "todo", checked: true, onchange: () => sync() }), "🛒 " + t("shop_to_buy")),
+      el("label", {}, el("input", { type: "radio", name: "status", value: "paid", onchange: () => sync() }), "✓ " + t("status_paid"))),
+    chips,
+    el("div", { class: "grid" },
+      el("label", {}, t("shop_item"), el("input", { name: "label", maxlength: 200, placeholder: t("shop_placeholder"), list: "daily-list-shop" })),
+      el("label", {}, t("daily_note"), el("input", { name: "note", maxlength: 500, placeholder: t("shop_note_ph") }))),
+    el("datalist", { id: "daily-list-shop" }, ...t("daily_quick").map((q) => el("option", { value: q }))),
+    payBox);
+  const sync = () => {
+    const paid = f.querySelector("input[name=status]:checked").value === "paid";
+    payBox.hidden = !paid; f.cost.required = paid; f.paid_by.required = paid;
+    btn.textContent = paid ? "✓ " + t("save_paid") : "🛒 " + t("shop_add");
+  };
+  const msg = el("p", { class: "msg" });
+  const btn = el("button", { class: "primary", type: "submit" }, "🛒 " + t("shop_add"));
+  f.append(msg, btn);
+  sync();
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const labels = [...checkedOf(chips), ...(f.label.value.trim() ? [f.label.value.trim()] : [])];
+    if (!labels.length) return (msg.textContent = t("shop_pick"));
+    const note = f.note.value.trim() || null;
+    const paid = f.querySelector("input[name=status]:checked").value === "paid";
+    const { data, error } = await sb.from("shopping_list").insert(labels.map((label) => ({ label, note }))).select("id");
+    if (error) return (msg.textContent = t("refused", { e: error.message }));
+    if (paid) {
+      // Payé tout de suite : un seul achat pour tous les articles cochés, avec l'heure et la personne.
+      const { error: e2 } = await sb.rpc("validate_shopping_items", { p_ids: data.map((x) => x.id), p_cost: +f.cost.value, p_note: note, p_paid_by: f.paid_by.value || null });
+      if (e2) return (msg.textContent = t("refused", { e: e2.message }));
+    }
+    msg.textContent = ""; f.reset(); chips.querySelectorAll("input").forEach((c) => (c.checked = false)); sync(); loadAll();
+  });
+  return f;
 }
 // Qui a payé : le ménage ou un administrateur. Par défaut, la personne connectée si elle est dans la liste.
 function payerSelect(current) {
