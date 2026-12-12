@@ -1801,29 +1801,91 @@ function viewStats() {
     wrap.append(el("h3", {}, t("by_year")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
       el("thead", {}, el("tr", {}, ...[t("year"), t("stays"), t("nights"), t("occupancy"), t("total_idr"), t("net_after"), t("net_after_eur")].map((h) => el("th", {}, h)))), tby)));
   }
-  // Statistiques envoyées par les plateformes (e-mails de performance)
-  wrap.append(el("h3", {}, t("platform_reports")));
+  // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
+  wrap.append(platformReportsSection());
+  wrap.append(gmbSection(all ? null : y));
+  return wrap;
+}
+
+// ---------- Statistiques des plateformes : période réglable ----------
+// Les rapports arrivent par semaine (Trip.com), par mois (Booking) ou par 30 jours (Agoda).
+// On cumule ceux qui se terminent dans la période choisie, et on compare à la période d'avant, de même durée.
+const REP_PRESETS = [["4w", 28], ["3m", 91], ["6m", 182], ["12m", 365], ["all", 0], ["custom", -1]];
+function repRange() {
+  if (!state.repRange) state.repRange = { k: "3m", from: addDays(todayStr, -91), to: todayStr };
+  const r = state.repRange;
+  if (r.k === "all") {
+    const starts = (state.platformReports || []).map((x) => x.period_start).sort();
+    return { from: starts[0] || todayStr, to: todayStr, prevFrom: null, prevTo: null };
+  }
+  const days = nights(r.from, r.to) + 1;
+  return { from: r.from, to: r.to, prevFrom: addDays(r.from, -days), prevTo: addDays(r.from, -1) };
+}
+const isRank = (m) => m.unit === "rang";
+const isAvgMetric = (m) => m.unit === "%" || m.unit === "rang" || /moyen|average|rata/i.test(m.metric);
+function aggMetric(rows, metric, all) {
+  if (!rows.length) return null;
+  if (/prix moyen|average price|harga rata/i.test(metric)) {
+    // Prix moyen = chiffre d'affaires ÷ nuits sur la période, quand les deux sont connus.
+    const keys = new Set(rows.map((r) => r.period_start + r.period_end));
+    const same = (re) => all.filter((r) => re.test(r.metric) && keys.has(r.period_start + r.period_end)).reduce((a, r) => a + (+r.value || 0), 0);
+    const n = same(/^nuits r|nights booked|malam/i);
+    if (n) return same(/chiffre|revenue|pendapatan/i) / n;
+  }
+  const vals = rows.filter((r) => r.value != null).map((r) => +r.value);
+  if (!vals.length) return null;
+  const sum = vals.reduce((a, b) => a + b, 0);
+  return isAvgMetric(rows[0]) ? sum / vals.length : sum;
+}
+function platformReportsSection() {
+  const box = el("div", {});
   const reps = state.platformReports || [];
-  if (!reps.length) wrap.append(el("p", { class: "muted small" }, t("stats_note")));
+  const R = repRange(), rr = state.repRange;
+  const seg = el("div", { class: "seg rep-seg" }, ...REP_PRESETS.map(([k, d]) => el("button", { class: rr.k === k ? "on" : "",
+    onclick: () => { state.repRange = { k, from: d > 0 ? addDays(todayStr, -d) : rr.from, to: d > 0 ? todayStr : rr.to }; renderAll(); } }, t("rep_" + k))));
+  box.append(el("div", { class: "toolbar" }, el("h3", {}, t("platform_reports")), el("span", { class: "spacer" }), seg));
+  if (rr.k === "custom") {
+    const upd = (k) => (e) => { const n = { ...state.repRange, [k]: e.target.value }; if (n.from && n.to && n.from <= n.to) { state.repRange = n; renderAll(); } };
+    box.append(el("div", { class: "row rep-dates" },
+      el("label", {}, t("rep_from"), el("input", { type: "date", value: rr.from, max: rr.to, onchange: upd("from") })),
+      el("label", {}, t("rep_to"), el("input", { type: "date", value: rr.to, min: rr.from, onchange: upd("to") }))));
+  }
+  const D = (d, y) => fmtDate(d, y ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" });
+  box.append(el("p", { class: "muted small" }, `${D(R.from, 1)} → ${D(R.to, 1)}` + (R.prevFrom ? " · " + t("rep_vs", { a: D(R.prevFrom), b: D(R.prevTo, 1) }) : "")));
+  if (!reps.length) { box.append(el("p", { class: "muted small" }, t("stats_note"))); return box; }
+  const inR = (x, a, b) => !!a && x.period_end >= a && x.period_end <= b;
   for (const p of PLATFORMS) {
     const mine = reps.filter((r) => r.platform === p);
     if (!mine.length) continue;
-    const metrics = [...new Set(mine.map((r) => r.metric))];
-    const fmtVal = (r) => r == null || r.value == null ? "–" : r.unit === "IDR" ? fmtIDR(+r.value)
-      : (+r.value).toLocaleString(loc(), { maximumFractionDigits: 2 }) + (r.unit ? " " + r.unit : "");
-    const tb = el("tbody");
-    for (const m of metrics) {
-      const hist = mine.filter((r) => r.metric === m).sort((a, b) => b.period_end.localeCompare(a.period_end));
-      const [cur, prev] = hist;
-      const trend = prev && cur.value != null && prev.value != null ? (+cur.value > +prev.value ? "▲" : +cur.value < +prev.value ? "▼" : "=") : "";
-      tb.append(el("tr", {}, el("td", { class: "wrap" }, m), el("td", {}, el("b", {}, fmtVal(cur)), " ", el("span", { class: trend === "▲" ? "up" : trend === "▼" ? "down" : "muted" }, trend)),
-        el("td", {}, fmtVal(prev)), el("td", { class: "muted small" }, `${fmtDate(cur.period_start, { day: "numeric", month: "short" })} → ${fmtDate(cur.period_end, { day: "numeric", month: "short", year: "numeric" })}`)));
+    const cur = mine.filter((x) => inR(x, R.from, R.to)), prev = mine.filter((x) => inR(x, R.prevFrom, R.prevTo));
+    const card = el("div", { class: "card" });
+    card.append(el("div", { class: "toolbar" }, platformChip(p, false),
+      el("span", { class: "muted small" }, t("rep_count", { n: new Set(cur.map((x) => x.period_start + x.period_end)).size }))));
+    if (!cur.length) {
+      card.append(el("p", { class: "muted small" }, t("rep_none", { d: D(mine.map((x) => x.period_end).sort().pop(), 1) })));
+      box.append(card); continue;
     }
-    wrap.append(el("div", { class: "card" }, platformChip(p, false), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
-      el("thead", {}, el("tr", {}, ...[t("metric"), t("latest"), t("previous"), t("period")].map((h) => el("th", {}, h)))), tb))));
+    const tb = el("tbody");
+    for (const m of [...new Set(mine.map((r) => r.metric))]) {
+      const cm = cur.filter((r) => r.metric === m);
+      if (!cm.length) continue;
+      const u = cm[0];
+      const v = aggMetric(cm, m, cur), pv = aggMetric(prev.filter((r) => r.metric === m), m, prev);
+      const fmtV = (x) => x == null ? "–" : u.unit === "IDR" ? fmtIDR(x)
+        : x.toLocaleString(loc(), { maximumFractionDigits: isAvgMetric(u) ? 1 : 0 }) + (u.unit ? " " + u.unit : "");
+      let trend = "", cls = "muted";
+      if (v != null && pv != null) {
+        if (v === pv) trend = "=";
+        else { trend = v > pv ? "▲" : "▼"; cls = (isRank(u) ? v < pv : v > pv) ? "up" : "down"; } // un rang plus petit est meilleur
+      }
+      tb.append(el("tr", {}, el("td", { class: "wrap" }, m, " ", el("span", { class: "muted small" }, isAvgMetric(u) ? t("rep_avg") : t("rep_sum"))),
+        el("td", {}, el("b", {}, fmtV(v)), " ", el("span", { class: cls }, trend)), el("td", {}, fmtV(pv))));
+    }
+    card.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+      el("thead", {}, el("tr", {}, ...[t("metric"), t("rep_period"), t("rep_prev")].map((h) => el("th", {}, h)))), tb)));
+    box.append(card);
   }
-  wrap.append(gmbSection(all ? null : y));
-  return wrap;
+  return box;
 }
 
 // ---------- Google Maps (fiche d'établissement) ----------

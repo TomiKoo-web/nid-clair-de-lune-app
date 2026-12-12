@@ -502,3 +502,9 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
   .brand-place { font-size: .68rem; }
   .tabs button { padding: .38rem .62rem; font-size: .8rem; }
 }
+
+.rep-dates { gap: .8rem; margin: .3rem 0; flex-wrap: wrap; }
+.rep-dates label { display: flex; flex-direction: column; font-size: .8rem; }
+.rep-seg { flex-wrap: wrap; }
+.rep-seg button { white-space: nowrap; }
+@media (max-width: 640px) { .rep-seg { border-radius: 14px; } .rep-seg button { padding: .35rem .6rem; font-size: .8rem; } }

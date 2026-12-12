@@ -496,3 +496,12 @@ Object.assign(window.I18N.id, { see_level: "Lihat level ini", level_unlocked: "L
 Object.assign(window.I18N.fr, { estimated: "(estimé)", adr_est_hint: "Booking ne donne pas le montant par séjour : revenu net des factures mensuelles divisé par les nuits Booking des mêmes mois." });
 Object.assign(window.I18N.en, { estimated: "(estimated)", adr_est_hint: "Booking gives no amount per stay: net revenue from monthly invoices divided by Booking nights in the same months." });
 Object.assign(window.I18N.id, { estimated: "(perkiraan)", adr_est_hint: "Booking tidak memberi jumlah per tamu: pendapatan bersih dari tagihan bulanan dibagi malam Booking di bulan yang sama." });
+Object.assign(window.I18N.fr, { rep_4w: "4 semaines", rep_3m: "3 mois", rep_6m: "6 mois", rep_12m: "12 mois", rep_all: "Tout", rep_custom: "Dates…",
+  rep_vs: "comparé au {a} → {b}", rep_count: "{n} rapport(s) dans la période", rep_none: "Aucun rapport dans cette période (dernier : {d}).",
+  rep_avg: "(moy.)", rep_sum: "(total)", rep_period: "Période choisie", rep_prev: "Période précédente", rep_from: "Du", rep_to: "Au" });
+Object.assign(window.I18N.en, { rep_4w: "4 weeks", rep_3m: "3 months", rep_6m: "6 months", rep_12m: "12 months", rep_all: "All", rep_custom: "Dates…",
+  rep_vs: "vs {a} → {b}", rep_count: "{n} report(s) in period", rep_none: "No report in this period (latest: {d}).",
+  rep_avg: "(avg)", rep_sum: "(total)", rep_period: "Selected period", rep_prev: "Previous period", rep_from: "From", rep_to: "To" });
+Object.assign(window.I18N.id, { rep_4w: "4 minggu", rep_3m: "3 bulan", rep_6m: "6 bulan", rep_12m: "12 bulan", rep_all: "Semua", rep_custom: "Tanggal…",
+  rep_vs: "dibanding {a} → {b}", rep_count: "{n} laporan dalam periode", rep_none: "Tidak ada laporan di periode ini (terakhir: {d}).",
+  rep_avg: "(rata-rata)", rep_sum: "(total)", rep_period: "Periode dipilih", rep_prev: "Periode sebelumnya", rep_from: "Dari", rep_to: "Sampai" });
