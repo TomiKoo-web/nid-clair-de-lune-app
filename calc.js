@@ -77,7 +77,7 @@ export function occupancy(items, year) {
 // finances : Map(reservation_id -> ligne) ; salaries : ajustements [{staff_id, month, amount_idr}]
 // reports : rapports "travail terminé" [{staff_id, report_date}] ; daily : achats quotidiens ; expenses : dépenses
 export function revenueRows({ year, reservations, finances, invoices, items, settings, salaries, fallbackRate,
-  staffIds = [], reports = [], daily = [], expenses = [], today = null }) {
+  staffIds = [], reports = [], daily = [], expenses = [], bonuses = [], today = null }) {
   const fixed = settings.fixed_salaries || {}; // { staff_id: tarif par intervention IDR }
   const occ = occupancy(items, year);
   const taxPct = +settings.tax_rate_pct || 0;
@@ -126,11 +126,12 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     const dailyIdr = daily.filter((d) => d.bought_on?.startsWith(prefix)).reduce((a, d) => a + (+d.cost_idr || 0), 0);
     const expensesIdr = expenses.filter((p) => p.status === "Confirmé" && p.bought_on?.startsWith(prefix)).reduce((a, p) => a + (+p.cost_idr || 0), 0);
     const elecIdr = mo <= lastFixed ? elec : 0, internetIdr = mo <= lastFixed ? net : 0;
+    const bonusIdr = bonuses.filter((b) => b.given_on?.startsWith(prefix)).reduce((a, b) => a + (+b.amount_idr || 0), 0);
     const taxIdr = totalIdr * taxPct / 100;
-    const chargesIdr = salaryIdr + dailyIdr + elecIdr + internetIdr + expensesIdr + taxIdr;
+    const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr + expensesIdr + taxIdr;
     const netIdr = totalIdr - chargesIdr;
     rows.push({ month: mo, stays: nStays, nights: occ.months[mo].nights, occ: occ.months[mo].pct,
-      by, comm, totalIdr, eur, rate, salaryIdr, salaryBy, interventions, dailyIdr, expensesIdr, elecIdr, internetIdr,
+      by, comm, totalIdr, eur, rate, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, expensesIdr, elecIdr, internetIdr,
       taxIdr, chargesIdr, netIdr, netEur: rate ? netIdr / rate : 0 });
   }
   return { rows, occupancyYear: occ.year };

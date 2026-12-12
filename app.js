@@ -171,6 +171,7 @@ async function start() {
     .on("postgres_changes", { event: "*", schema: "public", table: "daily_purchases" }, debounceReload)
     .on("postgres_changes", { event: "*", schema: "public", table: "shopping_list" }, debounceReload)
     .on("postgres_changes", { event: "*", schema: "public", table: "work_tasks" }, debounceReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "staff_bonuses" }, debounceReload)
     .subscribe();
 }
 let reloadTimer;
@@ -191,9 +192,11 @@ async function loadAll() {
     sb.from("shopping_list").select("*").order("created_at", { ascending: false }).limit(300),
     sb.rpc("payer_names"),
     sb.from("work_tasks").select("*").gte("task_date", addDays(todayStr, -30)).order("task_date"),
+    sb.rpc("leaderboard"),
+    isFinance() || isMenage() ? sb.from("staff_bonuses").select("*").order("given_on", { ascending: false }) : Promise.resolve({ data: [] }),
   ];
-  const [r, st, wr, ev, gm, dp, sh, pn, wt] = await Promise.all(q);
-  state.tasks = wt?.data ?? [];
+  const [r, st, wr, ev, gm, dp, sh, pn, wt, lb, bo] = await Promise.all(q);
+  state.tasks = wt?.data ?? []; state.board = lb?.data ?? []; state.bonuses = bo?.data ?? [];
   state.daily = dp?.data ?? []; state.shopping = sh?.data ?? []; state.payers = pn?.data ?? [];
   state.reservations = r.data ?? []; state.staff = st.data ?? []; state.reports = wr.data ?? [];
   state.events = ev?.data ?? []; state.messages = gm?.data ?? [];
@@ -631,6 +634,52 @@ function assignSelect(r) {
   return el("span", { class: "assign-pair" }, mk("staff_id"), r.staff_id ? mk("staff_id2") : null);
 }
 const doneFor = (r) => state.reports.some((w) => w.reservation_id === r.id);
+// ---------- Points et badges ----------
+// Points : par "Travail terminé" selon le type, + bonus quand un séjour fait reçoit 5 étoiles. Badges par paliers.
+const BADGE_COLORS = ["#7fae6b", "#b87333", "#9aa6b2", "#d4a017", "#5fb3c9", "#6a8cff", "#a05bd6", "#e8c46c"];
+function levelOf(points, levels) {
+  let i = 0;
+  levels.forEach((l, k) => { if (points >= l.min) i = k; });
+  return { i, cur: levels[i], next: levels[i + 1] };
+}
+const lvName = (l) => (LANG === "id" && l.name_id) || l.name;
+const medal = (l, k, on = true, big = false) => el("span", { class: "medal" + (on ? "" : " off") + (big ? " big" : ""),
+  style: `--c:${BADGE_COLORS[k % BADGE_COLORS.length]}`, title: `${lvName(l)} · ${l.min} pts` }, l.icon);
+function pointsCard() {
+  const board = state.board || [];
+  const cfg = board[0]?.config || state.settings.gamification;
+  const card = el("div", { class: "card points" }, el("h3", {}, "🏆 " + t("points_title")));
+  if (!board.length || !cfg) { card.append(el("p", { class: "muted" }, t("points_empty"))); return card; }
+  const levels = cfg.levels || [], pts = cfg.points || {};
+  card.append(el("p", { class: "muted small" }, t("points_rule", { m: pts.menage ?? 0, a: pts.arrosage ?? 0, o: pts.autre ?? 0, s: pts.five_stars ?? 0 })));
+  board.forEach((b, rank) => {
+    const lv = levelOf(b.points, levels);
+    const pct = lv.next ? Math.min(100, Math.round((b.points - lv.cur.min) / (lv.next.min - lv.cur.min) * 100)) : 100;
+    card.append(el("div", { class: "player" + (b.staff_id === state.myStaffId ? " me" : "") },
+      medal(lv.cur, lv.i, true, true),
+      el("div", { class: "grow" },
+        el("div", { class: "who" }, `${rank === 0 && b.points > 0 ? "👑 " : ""}${b.name} · ${lvName(lv.cur)}`, b.bonuses ? el("span", { class: "badge ok", title: t("bonuses") }, ` 🎁×${b.bonuses}`) : null),
+        el("div", { class: "small" }, el("b", {}, `${b.points} pts`), ` · ${t("this_month")} +${b.points_month} · ${b.jobs} ${t("jobs_count")} · ⭐×${b.five_stars}`),
+        el("div", { class: "bar-track" }, el("div", { class: "bar-fill", style: `width:${pct}%` })),
+        el("div", { class: "muted small" }, `${t("level")} ${lv.i + 1}/${levels.length} · ` + (lv.next ? t("next_level", { n: lv.next.min - b.points, l: `${lv.next.icon} ${lvName(lv.next)}` }) : t("max_level"))),
+        el("div", { class: "medal-row" }, ...levels.map((l, k) => medal(l, k, b.points >= l.min))))));
+  });
+  if (isAdmin()) {
+    const f = el("form", { class: "plan-add pts-form" },
+      ...["menage", "arrosage", "autre", "five_stars"].map((k) => el("label", { class: "small" }, t("pts_" + k),
+        el("input", { type: "number", min: 0, step: 1, name: k, value: pts[k] ?? 0 }))),
+      el("button", { class: "ghost", type: "submit" }, t("save")));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const np = Object.fromEntries(["menage", "arrosage", "autre", "five_stars"].map((k) => [k, +f[k].value || 0]));
+      const { error } = await sb.from("settings").upsert({ key: "gamification", value: { ...cfg, points: np } });
+      if (error) return alert(t("refused", { e: error.message }));
+      loadAll();
+    });
+    card.append(el("details", {}, el("summary", { class: "small" }, t("points_settings")), f));
+  }
+  return card;
+}
 const KINDS = ["menage", "arrosage", "autre"];
 const KIND_ICON = { menage: "🧹", arrosage: "💧", autre: "🔧" };
 // Planning : travaux prévus hors séjour (arrosage…). Chacun voit tout ; le ménage s'inscrit lui-même.
@@ -688,6 +737,7 @@ function menageAssign(r) {
 function viewWork() {
   const wrap = el("section", { class: "tab" });
   wrap.append(el("h2", {}, t("work_title")));
+  if (isMenage()) { const bb = bonusBanner(); if (bb) wrap.append(bb); }
   if (isMenage() && state.myStaffId) {
     const pref = todayStr.slice(0, 7);
     const n = state.reports.filter((w) => w.staff_id === state.myStaffId && w.report_date.startsWith(pref)).length;
@@ -713,7 +763,7 @@ function viewWork() {
   }
   if (!upcoming.length) list.append(el("p", { class: "muted" }, t("no_stays")));
   wrap.append(list);
-  wrap.append(planningCard());
+  wrap.append(pointsCard(), planningCard());
   // Formulaire du rapport du jour
   if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
   const f = el("form", { class: "card form" });
@@ -782,7 +832,7 @@ function computeYear(y) {
   return revenueRows({ year: y, reservations: state.reservations, finances: state.finances, invoices: state.invoices,
     items: state.items, settings: state.settings, salaries: state.salaries, fallbackRate: state.fallbackRate,
     staffIds: state.staff.filter((s) => s.active).map((s) => s.id), reports: state.reports,
-    daily: state.daily, expenses: state.purchases, today: todayStr });
+    daily: state.daily, expenses: state.purchases, bonuses: state.bonuses || [], today: todayStr });
 }
 const yearNav = (title) => [
   el("button", { onclick: () => { state.year--; renderAll(); }, "aria-label": "‹" }, "‹"), el("h2", {}, title),
@@ -799,6 +849,7 @@ function revColumns() {
     { k: "total", h: t("total_idr"), v: (r) => r.totalIdr, f: fmtIDR },
     { k: "comm", h: t("commissions"), v: commOf, f: idr },
     { k: "salary", h: t("salaries"), v: (r) => r.salaryIdr, f: idr },
+    { k: "bonus", h: t("bonuses"), v: (r) => r.bonusIdr, f: idr },
     { k: "daily", h: t("tab_daily"), v: (r) => r.dailyIdr, f: idr },
     { k: "expenses", h: t("tab_purchases"), v: (r) => r.expensesIdr, f: idr },
     { k: "fixed", h: t("fixed_costs"), v: (r) => r.elecIdr + r.internetIdr, f: idr },
@@ -967,6 +1018,7 @@ function viewCharges() {
   const staff = state.staff.filter((s) => s.active);
   const fixed = state.settings.fixed_salaries || {};
   wrap.append(balanceCards(staff));
+  if (isAdmin()) wrap.append(bonusCard(staff));
   const salOf = (sid, m) => state.salaries.find((s) => s.staff_id === sid && s.month === `${y}-${String(m + 1).padStart(2, "0")}-01`);
   wrap.append(el("p", { class: "muted small" }, t("salary_hint")));
   const tb = el("tbody");
@@ -985,6 +1037,7 @@ function viewCharges() {
         return [el("td", { class: "num-c" }, el("b", {}, n)),
           el("td", {}, el("div", { class: "small" }, `${n} × ${fmtIDR(+fixed[s.id] || 0)} = `, el("b", {}, fmtIDR(r.salaryBy?.[s.id] || 0))), inp)];
       }),
+      el("td", {}, r.bonusIdr ? fmtIDR(r.bonusIdr) : "–"),
       el("td", {}, r.dailyIdr ? fmtIDR(r.dailyIdr) : "–"), el("td", {}, r.elecIdr ? fmtIDR(r.elecIdr) : "–"),
       el("td", {}, r.internetIdr ? fmtIDR(r.internetIdr) : "–"), el("td", {}, r.expensesIdr ? fmtIDR(r.expensesIdr) : "–"),
       el("td", {}, r.taxIdr ? fmtIDR(r.taxIdr) : "–"), el("td", {}, el("b", {}, fmtIDR(r.chargesIdr)))));
@@ -993,12 +1046,12 @@ function viewCharges() {
   wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
     el("thead", {}, el("tr", {}, el("th", {}, t("month")),
       ...staff.flatMap((s) => [el("th", {}, `${s.name} · ${t("jobs_count")}`), el("th", {}, `${s.name} · ${t("salary")}`)]),
-      el("th", {}, t("tab_daily")), el("th", {}, t("electricity")), el("th", {}, t("internet")), el("th", {}, t("tab_purchases")),
+      el("th", {}, "🎁 " + t("bonuses")), el("th", {}, t("tab_daily")), el("th", {}, t("electricity")), el("th", {}, t("internet")), el("th", {}, t("tab_purchases")),
       el("th", {}, t("taxes")), el("th", {}, t("total")))), tb,
     el("tfoot", {}, el("tr", {}, el("td", {}, t("total")),
       ...staff.flatMap((s) => [el("td", { class: "num-c" }, rows.reduce((a, r) => a + (r.interventions?.[s.id] || 0), 0)),
         el("td", {}, fmtIDR(rows.reduce((a, r) => a + (r.salaryBy?.[s.id] || 0), 0)))]),
-      el("td", {}, fmtIDR(sum("dailyIdr"))), el("td", {}, fmtIDR(sum("elecIdr"))), el("td", {}, fmtIDR(sum("internetIdr"))),
+      el("td", {}, fmtIDR(sum("bonusIdr"))), el("td", {}, fmtIDR(sum("dailyIdr"))), el("td", {}, fmtIDR(sum("elecIdr"))), el("td", {}, fmtIDR(sum("internetIdr"))),
       el("td", {}, fmtIDR(sum("expensesIdr"))), el("td", {}, fmtIDR(sum("taxIdr"))), el("td", {}, fmtIDR(sum("chargesIdr"))))))));
   wrap.append(chargesSettings(staff));
   return wrap;
@@ -1024,8 +1077,53 @@ function staffBalance(s) {
   const advMonth = adv.filter((d) => d.bought_on.startsWith(pref)).reduce((a, d) => a + (+d.cost_idr || 0), 0);
   const pays = (state.staffPayments || []).filter((p) => p.staff_id === s.id);
   const paid = pays.reduce((a, p) => a + (+p.amount_idr || 0), 0);
-  const due = salary + advTotal;
-  return { due, paid, rest: due - paid, salaryMonth, jobsMonth, advMonth, lastPay: pays[0] };
+  const bonusTotal = (state.bonuses || []).filter((x) => x.staff_id === s.id).reduce((a, x) => a + (+x.amount_idr || 0), 0);
+  const bonusMonth = (state.bonuses || []).filter((x) => x.staff_id === s.id && x.given_on.startsWith(pref)).reduce((a, x) => a + (+x.amount_idr || 0), 0);
+  const due = salary + advTotal + bonusTotal;
+  return { due, paid, rest: due - paid, salaryMonth, jobsMonth, advMonth, bonusMonth, lastPay: pays[0] };
+}
+// ---------- Prime spéciale (admin) ----------
+function bonusCard(staff) {
+  const card = el("details", { class: "card bonus-card" }, el("summary", {}, "🎁 " + t("bonus_title")));
+  const f = el("form", { class: "plan-add" },
+    el("select", { name: "staff_id", required: true, "aria-label": t("staff") }, el("option", { value: "" }, t("staff")),
+      ...staff.map((s) => el("option", { value: s.id }, s.name))),
+    el("input", { type: "number", name: "amount", min: 0, step: 10000, required: true, placeholder: t("amount_idr") }),
+    el("input", { type: "date", name: "given_on", value: todayStr, required: true }),
+    el("input", { name: "reason", maxlength: 300, placeholder: t("bonus_reason") }),
+    el("button", { class: "primary", type: "submit" }, "🎁 " + t("give_bonus")));
+  const msg = el("div", { class: "msg ok" });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const s = staff.find((x) => x.id === +f.staff_id.value);
+    const row = { staff_id: s.id, amount_idr: +f.amount.value, given_on: f.given_on.value, reason: f.reason.value.trim() || null };
+    const { error } = await sb.from("staff_bonuses").insert(row);
+    if (error) return (msg.textContent = t("refused", { e: error.message }));
+    // Message WhatsApp prêt à envoyer (en indonésien).
+    const text = `Halo ${s.name}! 🎁 Kamu dapat bonus khusus ${fmtIDR(row.amount_idr)}${row.reason ? " – " + row.reason : ""}. Terima kasih atas kerja kerasmu! 🌙`;
+    msg.replaceChildren(t("bonus_done", { n: s.name }), " ",
+      s.phone ? el("a", { class: "btn wa", target: "_blank", rel: "noopener", href: `https://wa.me/${s.phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}` }, "💬 " + t("notify_wa")) : "");
+    f.reset(); f.given_on.value = todayStr;
+    setTimeout(loadAll, 300);
+  });
+  card.append(el("p", { class: "muted small" }, t("bonus_hint")), f, msg);
+  for (const b of (state.bonuses || []).slice(0, 10)) card.append(el("div", { class: "shop-row" },
+    el("div", { class: "grow" }, el("div", { class: "who" }, `🎁 ${staffName(b.staff_id) || ""} · ${fmtIDR(+b.amount_idr)}`),
+      el("div", { class: "muted small" }, [fmtDate(b.given_on, { day: "numeric", month: "short", year: "numeric" }), b.reason, b.seen_at ? "👀 " + t("bonus_seen") : t("bonus_unseen")].filter(Boolean).join(" · "))),
+    el("button", { class: "link", "aria-label": t("delete"), onclick: async () => {
+      if (!confirm(t("confirm_delete"))) return;
+      await sb.from("staff_bonuses").delete().eq("id", b.id); loadAll();
+    } }, "🗑")));
+  return card;
+}
+// Côté ménage : la prime apparaît en grand dans Travail jusqu'à ce qu'elle soit vue.
+function bonusBanner() {
+  const mine = (state.bonuses || []).filter((b) => b.staff_id === state.myStaffId && !b.seen_at);
+  if (!mine.length) return null;
+  return el("div", { class: "bonus-banner" }, ...mine.map((b) => el("div", { class: "row" },
+    el("span", { class: "medal big", style: "--c:#e8c46c" }, "🎁"),
+    el("div", { class: "grow" }, el("div", { class: "who" }, t("bonus_for_you", { a: fmtIDR(+b.amount_idr) })), b.reason ? el("div", {}, b.reason) : null),
+    el("button", { class: "primary", onclick: async () => { await sb.rpc("mark_bonus_seen", { p_id: b.id }); loadAll(); } }, t("thanks")))));
 }
 function balanceCards(staff) {
   const box = el("div", { class: "kpis" });
@@ -1034,7 +1132,8 @@ function balanceCards(staff) {
     box.append(el("div", { class: "kpi balance" },
       el("div", { class: "muted small" }, t("rest_to_pay", { n: s.name })),
       el("div", { class: "big" + (b.rest < 0 ? " neg" : "") }, fmtIDR(b.rest)),
-      el("div", { class: "small" }, `${t("this_month")} : ${t("salary")} ${fmtIDR(b.salaryMonth)} (${b.jobsMonth} ${t("jobs_count")}) + ${t("advances")} ${fmtIDR(b.advMonth)}`),
+      el("div", { class: "small" }, `${t("this_month")} : ${t("salary")} ${fmtIDR(b.salaryMonth)} (${b.jobsMonth} ${t("jobs_count")}) + ${t("advances")} ${fmtIDR(b.advMonth)}`
+        + (b.bonusMonth ? ` + 🎁 ${fmtIDR(b.bonusMonth)}` : "")),
       el("div", { class: "muted small" }, `${t("total_due")} ${fmtIDR(b.due)} · ${t("already_paid")} ${fmtIDR(b.paid)}`
         + (b.lastPay ? ` · ${t("last_pay")} ${fmtDate(b.lastPay.paid_on, { day: "numeric", month: "short" })}` : "")),
       el("button", { class: "btn ok", onclick: () => openPayment(s, b) }, "💸 " + t("record_payment"))));

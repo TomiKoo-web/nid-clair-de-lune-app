@@ -373,3 +373,18 @@ Object.assign(window.I18N.en, { work_title: "Work", my_jobs: "My jobs", report_t
   work_kind: "Type of work", planning: "Schedule", planning_hint: "Planned work, even with no booking (e.g. watering). Everyone sees the whole schedule.", planning_empty: "Nothing planned yet.", i_come: "I'll come" });
 Object.assign(window.I18N.id, { work_title: "Pekerjaan", my_jobs: "Tugas saya", report_today: "Pekerjaan selesai", k_menage: "Bersih-bersih", k_arrosage: "Menyiram", k_autre: "Lainnya",
   work_kind: "Jenis pekerjaan", planning: "Jadwal", planning_hint: "Pekerjaan yang direncanakan, walau tanpa tamu (mis. menyiram). Semua bisa lihat jadwal.", planning_empty: "Belum ada jadwal.", i_come: "Saya datang" });
+Object.assign(window.I18N.fr, { points_title: "Points et badges", points_empty: "Pas encore de points.", points_rule: "Ménage +{m} · Arrosage +{a} · Autre +{o} · Séjour noté 5 étoiles +{s}",
+  next_level: "Encore {n} pts pour {l}", max_level: "Niveau maximum atteint 🎉", points_settings: "Régler les points", pts_menage: "Ménage", pts_arrosage: "Arrosage", pts_autre: "Autre", pts_five_stars: "5 étoiles" });
+Object.assign(window.I18N.en, { points_title: "Points and badges", points_empty: "No points yet.", points_rule: "Cleaning +{m} · Watering +{a} · Other +{o} · 5-star stay +{s}",
+  next_level: "{n} pts to {l}", max_level: "Top level reached 🎉", points_settings: "Set points", pts_menage: "Cleaning", pts_arrosage: "Watering", pts_autre: "Other", pts_five_stars: "5 stars" });
+Object.assign(window.I18N.id, { points_title: "Poin dan lencana", points_empty: "Belum ada poin.", points_rule: "Bersih-bersih +{m} · Menyiram +{a} · Lainnya +{o} · Tamu beri 5 bintang +{s}",
+  next_level: "Kurang {n} poin untuk {l}", max_level: "Level tertinggi tercapai 🎉", points_settings: "Atur poin", pts_menage: "Bersih-bersih", pts_arrosage: "Menyiram", pts_autre: "Lainnya", pts_five_stars: "5 bintang" });
+Object.assign(window.I18N.fr, { bonuses: "Primes", bonus_title: "Prime spéciale", bonus_hint: "Elle s'ajoute au reste à payer de la personne et aux charges du mois. La personne la voit en grand dans son onglet Travail et gagne un badge 🎁.",
+  bonus_reason: "Motif (ex. merci pour le rush de Noël)", give_bonus: "Donner la prime", bonus_done: "Prime enregistrée pour {n}.", bonus_seen: "vue", bonus_unseen: "pas encore vue",
+  bonus_for_you: "Prime spéciale pour toi : {a} !", thanks: "Merci !", level: "Niveau" });
+Object.assign(window.I18N.en, { bonuses: "Bonuses", bonus_title: "Special bonus", bonus_hint: "It is added to the person's balance and to this month's costs. They see it big in their Work tab and earn a 🎁 badge.",
+  bonus_reason: "Reason (e.g. thanks for the Christmas rush)", give_bonus: "Give bonus", bonus_done: "Bonus saved for {n}.", bonus_seen: "seen", bonus_unseen: "not seen yet",
+  bonus_for_you: "Special bonus for you: {a}!", thanks: "Thank you!", level: "Level" });
+Object.assign(window.I18N.id, { bonuses: "Bonus", bonus_title: "Bonus khusus", bonus_hint: "Ditambahkan ke sisa bayar dan biaya bulan ini. Penerima melihatnya di tab Pekerjaan dan mendapat lencana 🎁.",
+  bonus_reason: "Alasan", give_bonus: "Beri bonus", bonus_done: "Bonus tersimpan untuk {n}.", bonus_seen: "sudah dilihat", bonus_unseen: "belum dilihat",
+  bonus_for_you: "Bonus khusus untukmu: {a}!", thanks: "Terima kasih!", level: "Level" });
