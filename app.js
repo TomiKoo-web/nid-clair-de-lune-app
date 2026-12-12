@@ -707,8 +707,7 @@ function viewRevenue() {
   wrap.append(el("div", { class: "kpis" },
     kpi(t("yield_gross"), invest ? fmtPct(yl.grossPct) : "–", invest ? sub(yl.gross, yl.grossAnnualPct) : t("no_invest")),
     kpi(t("yield_net"), invest ? fmtPct(yl.netPct) : "–", invest ? sub(yl.net, yl.netAnnualPct) : t("no_invest")),
-    kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`),
-    kpi(t("invest"), fmtEUR(invest), t("yield_title", { y, n: yl.months }))));
+    kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`)));
   wrap.append(el("p", { class: "muted small" }, t("rev_hint")));
   // Filtres
   const monthOpts = (cur) => Array.from({ length: 12 }, (_, m) => el("option", { value: m, selected: m === cur }, monthName(y, m)));
