@@ -196,7 +196,7 @@ async function loadAll() {
   state.events = ev?.data ?? []; state.messages = gm?.data ?? [];
   state.myStaffId = state.staff.find((s) => s.profile_id === state.profile.id)?.id ?? null;
   if (isFinance()) {
-    const [f, inv, sal, set, pur, rep, gs, gr] = await Promise.all([
+    const [f, inv, sal, set, pur, rep, gs, gr, sp] = await Promise.all([
       sb.from("reservation_finances").select("*"),
       sb.from("booking_invoices").select("*").order("month"),
       sb.from("staff_salaries").select("*"),
@@ -205,8 +205,9 @@ async function loadAll() {
       sb.from("platform_reports").select("*").order("period_end", { ascending: false }),
       sb.from("gmb_stats").select("*").order("month", { ascending: false }),
       sb.from("gmb_reviews").select("*").order("review_date", { ascending: false }),
+      sb.from("staff_payments").select("*").order("paid_on", { ascending: false }),
     ]);
-    state.gmb = gs.data ?? []; state.gmbReviews = gr.data ?? [];
+    state.gmb = gs.data ?? []; state.gmbReviews = gr.data ?? []; state.staffPayments = sp.data ?? [];
     state.platformReports = rep.data ?? [];
     state.finances = new Map((f.data ?? []).map((x) => [x.reservation_id, x]));
     state.invoices = inv.data ?? []; state.salaries = sal.data ?? []; state.purchases = pur.data ?? [];
@@ -831,6 +832,7 @@ function viewCharges() {
   const { rows } = computeYear(y);
   const staff = state.staff.filter((s) => s.active);
   const fixed = state.settings.fixed_salaries || {};
+  wrap.append(balanceCards(staff));
   const salOf = (sid, m) => state.salaries.find((s) => s.staff_id === sid && s.month === `${y}-${String(m + 1).padStart(2, "0")}-01`);
   wrap.append(el("p", { class: "muted small" }, t("salary_hint")));
   const tb = el("tbody");
@@ -867,6 +869,75 @@ function viewCharges() {
   wrap.append(chargesSettings(staff));
   return wrap;
 }
+// ---------- Reste à payer au ménage ----------
+// Dû = salaires (interventions × tarif + ajustements) jusqu'au mois en cours + achats quotidiens avancés par la personne.
+// Reste = dû − paiements enregistrés.
+function staffBalance(s) {
+  const curY = now.getFullYear(), curM = now.getMonth();
+  const firstY = Math.min(curY, ...state.reports.map((w) => +w.report_date.slice(0, 4)), ...state.salaries.map((x) => +x.month.slice(0, 4)));
+  let salary = 0, salaryMonth = 0, jobsMonth = 0;
+  for (let y = firstY; y <= curY; y++) {
+    const { rows } = computeYear(y);
+    for (const r of rows) {
+      if (y === curY && r.month > curM) break;
+      salary += r.salaryBy?.[s.id] || 0;
+      if (y === curY && r.month === curM) { salaryMonth = r.salaryBy?.[s.id] || 0; jobsMonth = r.interventions?.[s.id] || 0; }
+    }
+  }
+  const pref = todayStr.slice(0, 7);
+  const adv = state.daily.filter((d) => d.paid_by === s.name);
+  const advTotal = adv.reduce((a, d) => a + (+d.cost_idr || 0), 0);
+  const advMonth = adv.filter((d) => d.bought_on.startsWith(pref)).reduce((a, d) => a + (+d.cost_idr || 0), 0);
+  const pays = (state.staffPayments || []).filter((p) => p.staff_id === s.id);
+  const paid = pays.reduce((a, p) => a + (+p.amount_idr || 0), 0);
+  const due = salary + advTotal;
+  return { due, paid, rest: due - paid, salaryMonth, jobsMonth, advMonth, lastPay: pays[0] };
+}
+function balanceCards(staff) {
+  const box = el("div", { class: "kpis" });
+  for (const s of staff) {
+    const b = staffBalance(s);
+    box.append(el("div", { class: "kpi balance" },
+      el("div", { class: "muted small" }, t("rest_to_pay", { n: s.name })),
+      el("div", { class: "big" + (b.rest < 0 ? " neg" : "") }, fmtIDR(b.rest)),
+      el("div", { class: "small" }, `${t("this_month")} : ${t("salary")} ${fmtIDR(b.salaryMonth)} (${b.jobsMonth} ${t("jobs_count")}) + ${t("advances")} ${fmtIDR(b.advMonth)}`),
+      el("div", { class: "muted small" }, `${t("total_due")} ${fmtIDR(b.due)} · ${t("already_paid")} ${fmtIDR(b.paid)}`
+        + (b.lastPay ? ` · ${t("last_pay")} ${fmtDate(b.lastPay.paid_on, { day: "numeric", month: "short" })}` : "")),
+      el("button", { class: "btn ok", onclick: () => openPayment(s, b) }, "💸 " + t("record_payment"))));
+  }
+  return box;
+}
+function openPayment(s, b) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const f = el("form", { class: "form" }, el("h3", {}, t("record_payment") + " · " + s.name),
+      el("p", { class: "muted small" }, `${t("rest_to_pay", { n: s.name })} : ${fmtIDR(b.rest)}`),
+      el("div", { class: "grid" },
+        el("label", {}, t("date"), el("input", { type: "date", name: "paid_on", value: todayStr, required: true })),
+        el("label", {}, t("amount_idr"), el("input", { type: "number", name: "amount", min: 1, step: 1000, required: true, value: b.rest > 0 ? Math.round(b.rest) : "" }))),
+      el("label", {}, t("daily_note"), el("input", { name: "note", maxlength: 500 })));
+    const list = (state.staffPayments || []).filter((p) => p.staff_id === s.id).slice(0, 10);
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("div", { class: "row" }, el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")),
+      el("button", { type: "submit", class: "primary" }, t("save"))));
+    if (list.length) f.append(el("h4", {}, t("payments_history")), ...list.map((p) => el("div", { class: "shop-row" },
+      el("div", { class: "grow" }, fmtDate(p.paid_on, { day: "numeric", month: "short", year: "numeric" }), p.note ? el("div", { class: "muted small" }, p.note) : null),
+      el("b", {}, fmtIDR(+p.amount_idr)),
+      el("button", { type: "button", class: "link", "aria-label": t("delete"), onclick: async () => {
+        if (!confirm(t("confirm_delete"))) return;
+        await sb.from("staff_payments").delete().eq("id", p.id); closePanel(); loadAll();
+      } }, "🗑"))));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await sb.from("staff_payments").insert({ staff_id: s.id, paid_on: f.paid_on.value, amount_idr: +f.amount.value, note: f.note.value.trim() || null });
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    });
+    body.append(f);
+  });
+}
+
 // Hypothèses de charges (en bas de l'onglet Charges) : coûts fixes, investissement, tarif par intervention, impôts.
 function chargesSettings(staff) {
   const s = state.settings, fixed = s.fixed_salaries || {};

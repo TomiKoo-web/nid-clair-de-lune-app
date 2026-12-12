@@ -300,3 +300,6 @@ table.rev th, table.rev td { padding: .55rem .65rem; }
 .btn.todo { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); font-weight: 700; }
 .btn.todo:hover { filter: brightness(.96); }
 .btn.static { cursor: default; pointer-events: none; }
+
+.kpi.balance .btn { margin-top: .6rem; }
+.kpi .big.neg { color: var(--ok); }
