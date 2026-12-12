@@ -493,3 +493,6 @@ Object.assign(window.I18N.en, { see_level: "See this level", level_unlocked: "Le
   levels_hint: "From the mildest to the spiciest, then the drinks and Bali's legends. Tap an icon to see it big." });
 Object.assign(window.I18N.id, { see_level: "Lihat level ini", level_unlocked: "Level terbuka!", level_locked_n: "Kurang {n} poin untuk membukanya.", level_locked: "Belum terbuka.",
   levels_hint: "Dari yang paling manis sampai paling pedas, lalu minuman dan legenda Bali. Klik ikon untuk melihat lebih besar." });
+Object.assign(window.I18N.fr, { estimated: "(estimé)", adr_est_hint: "Booking ne donne pas le montant par séjour : revenu net des factures mensuelles divisé par les nuits Booking des mêmes mois." });
+Object.assign(window.I18N.en, { estimated: "(estimated)", adr_est_hint: "Booking gives no amount per stay: net revenue from monthly invoices divided by Booking nights in the same months." });
+Object.assign(window.I18N.id, { estimated: "(perkiraan)", adr_est_hint: "Booking tidak memberi jumlah per tamu: pendapatan bersih dari tagihan bulanan dibagi malam Booking di bulan yang sama." });

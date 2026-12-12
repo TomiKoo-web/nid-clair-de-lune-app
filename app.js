@@ -1756,6 +1756,14 @@ function viewStats() {
     kpi(t("nights_total"), all ? oa.all : occ.year.nights, all ? t("nights_hint_all") : t("nights_hint")),
     all ? kpi(t("total_idr"), fmtIDR(totalRev), fmtEUR(rows.reduce((a, r) => a + r.eur, 0))) : null,
     kpi(t("avg_rating"), allRatings.length ? stars(allRatings.reduce((a, b) => a + b, 0) / allRatings.length) : "–", allRatings.length ? `${allRatings.length}` : "")));
+  // Booking.com : pas de montant par séjour, seulement les factures mensuelles.
+  // Estimation = revenu net des factures / nuits Booking des mêmes mois.
+  const ys = (all ? years : [y]).map(String);
+  const invM = new Set(state.invoices.filter((x) => ys.includes(x.month.slice(0, 4))).map((x) => x.month.slice(0, 7)));
+  const bkNights = state.reservations.filter((r) => r.platform === "Booking.com" && r.status !== "Annulée" && !r.is_block && invM.has(r.start_date.slice(0, 7)))
+    .reduce((a, r) => a + nights(r.start_date, r.end_date), 0);
+  const bkRev = state.invoices.filter((x) => invM.has(x.month.slice(0, 7))).reduce((a, x) => a + (+x.sales_idr || 0) - (+x.fees_idr || 0), 0);
+  const bkEst = bkNights && bkRev ? bkRev / bkNights : 0;
   const tb = el("tbody");
   for (const p of PLATFORMS) {
     const s = st[p];
@@ -1763,7 +1771,8 @@ function viewStats() {
     // Toutes les plateformes sont affichées, Direct compris, même sans séjour.
     tb.append(el("tr", {}, el("td", {}, platformChip(p, false)), el("td", {}, s.stays), el("td", {}, s.nights),
       el("td", {}, s.stays ? (s.nights / s.stays).toLocaleString(loc(), { maximumFractionDigits: 1 }) + " " + t("nights") : "–"),
-      el("td", {}, s.nightsWithRevenue ? fmtIDR(s.revenue / s.nightsWithRevenue) : "–"),
+      el("td", {}, s.nightsWithRevenue ? fmtIDR(s.revenue / s.nightsWithRevenue)
+        : p === "Booking.com" && bkEst ? el("span", { title: t("adr_est_hint") }, "≈ " + fmtIDR(bkEst) + " ", el("span", { class: "muted small" }, t("estimated"))) : "–"),
       el("td", {}, totalRev ? fmtPct(rev / totalRev) : "–"),
       el("td", {}, s.ratings.length ? stars(s.ratings.reduce((a, b) => a + b, 0) / s.ratings.length) : "–")));
   }
