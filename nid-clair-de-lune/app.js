@@ -1,0 +1,1310 @@
+// Le Nid du Clair de Lune : application de gestion des réservations.
+// Tout texte venant de la base est inséré avec textContent (jamais en HTML).
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { PLATFORMS, iso, parse, addDays, nights, isEstimatedEnd, buildItems, occupancy,
+  revenueRows, yieldToDate, platformStats } from "./calc.js";
+
+const CFG = window.APP_CONFIG;
+const COLORS = { "Airbnb": "var(--airbnb)", "Booking.com": "var(--booking)", "Agoda": "var(--agoda)",
+  "Trip.com": "var(--trip)", "Direct": "var(--direct)", "Plusieurs": "var(--multi)", "Bloqué": "var(--blocked)" };
+const ADMIN_URLS = { "Airbnb": "https://www.airbnb.com/hosting", "Booking.com": "https://admin.booking.com/",
+  "Agoda": "https://ycs.agoda.com/", "Trip.com": "https://ebooking.trip.com/" };
+
+// ---------- Langue ----------
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let LANG = store.get("lang") || (navigator.language || "fr").slice(0, 2);
+if (!window.I18N[LANG]) LANG = "fr";
+const t = (k, vars = {}) => {
+  let s = window.I18N[LANG][k] ?? window.I18N.fr[k] ?? k;
+  if (typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b);
+  return s;
+};
+const loc = () => t("locale");
+
+// ---------- Outils ----------
+const urlHash = window.location.hash;
+const mustSetPassword = /type=(invite|recovery)/.test(urlHash);
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "style") n.style.cssText = v;
+    else if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v === true) n.setAttribute(k, "");
+    else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c instanceof Node ? c : String(c));
+  return n;
+};
+const todayStr = iso(new Date());
+const fmtDate = (s, o = { weekday: "short", day: "numeric", month: "short" }) => parse(s).toLocaleDateString(loc(), o);
+const fmtIDR = (n) => n == null || isNaN(n) ? "–" : Math.round(n).toLocaleString(loc()) + " Rp";
+const fmtEUR = (n) => n == null || isNaN(n) ? "–" : n.toLocaleString(loc(), { style: "currency", currency: "EUR" });
+const fmtPct = (x) => (x * 100).toLocaleString(loc(), { maximumFractionDigits: 1 }) + " %";
+const monthName = (y, m) => new Date(y, m, 1).toLocaleDateString(loc(), { month: "long" });
+const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : null);
+const stars = (r) => (r == null ? "" : `★ ${(+r).toLocaleString(loc(), { maximumFractionDigits: 1 })}`);
+function guestsShort(r) {
+  if (!r || (r.adults == null && r.children == null)) return "";
+  const p = [];
+  if (r.adults) p.push(`${r.adults} ${t("adults_s")}`);
+  if (r.children) p.push(`${r.children} ${t("children_s")}`);
+  return p.join(" + ");
+}
+function itemLabel(it) {
+  if (it.kind !== "res") return it.ical_label;
+  if (it.res.is_block) return ["🚫 " + t("blocked"), it.res.notes].filter(Boolean).join(" · ");
+  return [it.res.guest_name || it.platform, guestsShort(it.res), stars(it.res.rating)].filter(Boolean).join(" · ");
+}
+
+// ---------- État ----------
+const now = new Date();
+const state = { profile: null, myStaffId: null, reservations: [], finances: new Map(), events: [], invoices: [],
+  staff: [], salaries: [], settings: {}, purchases: [], reports: [], messages: [], profiles: [], daily: [], shopping: [], gmb: [], gmbReviews: [],
+  month: new Date(now.getFullYear(), now.getMonth(), 1), year: now.getFullYear(), items: [], tab: "cal",
+  fallbackRate: 20000, showPast: false, panel: null };
+const role = () => state.profile?.role;
+const isFinance = () => ["admin", "associe"].includes(role());
+const isAdmin = () => role() === "admin";
+const isMember = () => ["admin", "associe", "gestionnaire"].includes(role());
+const isMenage = () => role() === "menage";
+
+// =====================================================================
+// Langue et textes fixes
+// =====================================================================
+function fillLangSelects() {
+  for (const sel of [$("#auth-lang"), $("#app-lang")]) {
+    sel.replaceChildren(...Object.entries(window.I18N).map(([k, v]) =>
+      el("option", { value: k, selected: k === LANG }, v.lang_name)));
+    sel.onchange = () => { LANG = sel.value; store.set("lang", LANG); applyStatic(); if (state.profile) renderAll(); };
+  }
+}
+// ---------- Thème clair / sombre ----------
+function currentTheme() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
+function paintThemeButtons() {
+  document.querySelectorAll(".theme-btn").forEach((b) => {
+    const dark = currentTheme() === "dark";
+    b.textContent = dark ? "☀" : "☾";
+    b.title = dark ? t("theme_light") : t("theme_dark");
+    b.setAttribute("aria-label", b.title);
+  });
+}
+document.querySelectorAll(".theme-btn").forEach((b) => b.addEventListener("click", () => {
+  const next = currentTheme() === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next; store.set("theme", next); paintThemeButtons();
+}));
+
+function applyStatic() {
+  paintThemeButtons();
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-t]").forEach((n) => (n.textContent = t(n.dataset.t)));
+  $("#auth-lang").value = LANG; $("#app-lang").value = LANG;
+}
+
+// =====================================================================
+// Connexion
+// =====================================================================
+function showAuth(msg = "", ok = false) {
+  $("#app").hidden = true; $("#auth").hidden = false;
+  $("#auth-msg").textContent = msg; $("#auth-msg").classList.toggle("ok", ok);
+}
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  $("#auth-msg").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: f.get("email"), password: f.get("password") });
+  if (error) showAuth(error.message?.includes("Invalid") ? t("bad_login") : `${t("bad_login")} (${error.message})`);
+});
+$("#forgot").addEventListener("click", async () => {
+  const email = $("#login-form").email.value.trim();
+  if (!email) return showAuth(t("enter_email_first"));
+  const redirectTo = window.location.origin + window.location.pathname;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+  showAuth(error ? error.message : t("reset_sent"), !error);
+});
+$("#setpw-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: new FormData(e.target).get("password") });
+  if (error) return showAuth(error.message);
+  $("#setpw-form").hidden = true; $("#login-form").hidden = false;
+  await start();
+});
+$("#logout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+
+async function boot() {
+  $("#listing-name").textContent = CFG.LISTING_NAME;
+  $("#auth-title").textContent = CFG.LISTING_NAME;
+  fillLangSelects(); applyStatic();
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && mustSetPassword) { $("#login-form").hidden = true; $("#setpw-form").hidden = false; return showAuth(); }
+  if (session) return start();
+  showAuth();
+}
+sb.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_IN" && !$("#auth").hidden && $("#setpw-form").hidden) start();
+  if (event === "PASSWORD_RECOVERY") { $("#login-form").hidden = true; $("#setpw-form").hidden = false; showAuth(); }
+});
+
+let started = false;
+async function start() {
+  if (started) return; started = true;
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: prof } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  if (!prof || prof.role === "en_attente") { started = false; await sb.auth.signOut(); return showAuth(t("no_access")); }
+  state.profile = prof;
+  if (isMenage()) {
+    state.tab = "work";
+    if (!store.get("lang")) { LANG = "id"; applyStatic(); }
+  }
+  $("#me-name").textContent = prof.full_name || prof.email;
+  $("#auth").hidden = true; $("#app").hidden = false;
+  fetch(`https://api.frankfurter.dev/v1/latest?from=EUR&to=IDR`).then((r) => r.json())
+    .then((j) => { if (j?.rates?.IDR) state.fallbackRate = j.rates.IDR; }).catch(() => {});
+  await loadAll();
+  sb.channel("changes")
+    .on("postgres_changes", { event: "*", schema: "public", table: "reservations" }, debounceReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "ical_events" }, debounceReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "work_reports" }, debounceReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "daily_purchases" }, debounceReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "shopping_list" }, debounceReload)
+    .subscribe();
+}
+let reloadTimer;
+function debounceReload() { clearTimeout(reloadTimer); reloadTimer = setTimeout(loadAll, 800); }
+
+// =====================================================================
+// Données
+// =====================================================================
+async function loadAll() {
+  const from = "2025-01-01";
+  const q = [
+    sb.from("reservations").select("*").gte("end_date", from).order("start_date"),
+    sb.from("staff").select("*").order("name"),
+    sb.from("work_reports").select("*").gte("report_date", from).order("report_date", { ascending: false }),
+    sb.from("ical_events").select("*").gte("end_date", from).order("start_date"),
+    isMember() ? sb.from("guest_messages").select("*").order("sent_at") : Promise.resolve({ data: [] }),
+    isFinance() || isMenage() ? sb.from("daily_purchases").select("*").order("bought_on", { ascending: false }) : Promise.resolve({ data: [] }),
+    sb.from("shopping_list").select("*").order("created_at", { ascending: false }).limit(300),
+  ];
+  const [r, st, wr, ev, gm, dp, sh] = await Promise.all(q);
+  state.daily = dp?.data ?? []; state.shopping = sh?.data ?? [];
+  state.reservations = r.data ?? []; state.staff = st.data ?? []; state.reports = wr.data ?? [];
+  state.events = ev?.data ?? []; state.messages = gm?.data ?? [];
+  state.myStaffId = state.staff.find((s) => s.profile_id === state.profile.id)?.id ?? null;
+  if (isFinance()) {
+    const [f, inv, sal, set, pur, rep, gs, gr] = await Promise.all([
+      sb.from("reservation_finances").select("*"),
+      sb.from("booking_invoices").select("*").order("month"),
+      sb.from("staff_salaries").select("*"),
+      sb.from("settings").select("*"),
+      sb.from("purchases").select("*").order("bought_on", { ascending: false, nullsFirst: true }),
+      sb.from("platform_reports").select("*").order("period_end", { ascending: false }),
+      sb.from("gmb_stats").select("*").order("month", { ascending: false }),
+      sb.from("gmb_reviews").select("*").order("review_date", { ascending: false }),
+    ]);
+    state.gmb = gs.data ?? []; state.gmbReviews = gr.data ?? [];
+    state.platformReports = rep.data ?? [];
+    state.finances = new Map((f.data ?? []).map((x) => [x.reservation_id, x]));
+    state.invoices = inv.data ?? []; state.salaries = sal.data ?? []; state.purchases = pur.data ?? [];
+    state.settings = Object.fromEntries((set.data ?? []).map((s) => [s.key, s.value]));
+  }
+  state.items = buildItems(state.reservations, state.events, {
+    reservedAirbnb: t("reserved_airbnb"), blockedAirbnb: t("blocked_airbnb"), occupied: (p) => t("occupied", { p }) });
+  renderAll();
+}
+
+// =====================================================================
+// Navigation
+// =====================================================================
+function tabsFor() {
+  if (isMenage()) return ["cal", "work", "daily"];
+  const tabs = ["cal", "list", "work"];
+  if (isFinance()) tabs.push("charges", "purchases", "daily", "rev", "stats");
+  else tabs.push("daily"); // gestionnaire : liste de courses uniquement
+  if (isAdmin()) tabs.push("team");
+  return tabs;
+}
+function renderTabs() {
+  const nav = $("#tabs"); nav.replaceChildren();
+  for (const k of tabsFor()) nav.append(el("button", { class: k === state.tab ? "active" : "",
+    onclick: () => { state.tab = k; closePanel(); renderAll(); } }, t("tab_" + k)));
+}
+function renderAll() {
+  applyStatic(); renderTabs();
+  const main = $("#main"); main.replaceChildren();
+  const view = { cal: viewCalendar, list: viewList, work: viewWork, rev: viewRevenue, charges: viewCharges,
+    purchases: viewPurchases, daily: viewDaily, stats: viewStats, team: viewTeam }[state.tab] || viewCalendar;
+  main.append(view());
+  if (state.panel) state.panel();
+}
+
+// =====================================================================
+// Panneau latéral (à droite ; en bas sur téléphone)
+// =====================================================================
+function openPanel(render) { state.panel = render; $("#panel").hidden = false; render(); }
+function closePanel() { state.panel = null; $("#panel").hidden = true; $("#panel-body").replaceChildren(); }
+$("#panel-close").addEventListener("click", closePanel);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
+
+// =====================================================================
+// Calendrier
+// =====================================================================
+function platformChip(p, withLink = true) {
+  const href = withLink ? ADMIN_URLS[p] : null;
+  const dot = el("i", { style: `background:${COLORS[p]}` });
+  return href ? el("a", { class: "chip", href, target: "_blank", rel: "noopener noreferrer", title: "Admin " + p }, dot, p, " ↗")
+    : el("span", { class: "chip" }, dot, p === "Plusieurs" ? "…" : p);
+}
+function viewCalendar() {
+  const m = state.month;
+  const wrap = el("section", { class: "tab" });
+  wrap.append(el("div", { class: "toolbar" },
+    el("button", { onclick: () => { state.month.setMonth(state.month.getMonth() - 1); renderAll(); } }, "‹"),
+    el("h2", {}, m.toLocaleDateString(loc(), { month: "long", year: "numeric" })),
+    el("button", { onclick: () => { state.month.setMonth(state.month.getMonth() + 1); renderAll(); } }, "›"),
+    el("button", { class: "ghost", onclick: () => { state.month = new Date(now.getFullYear(), now.getMonth(), 1); renderAll(); } }, t("today")),
+    el("span", { class: "spacer" }),
+    isMember() ? el("button", { class: "ghost", onclick: () => openBlock(null, todayStr) }, t("block_btn")) : null,
+    !isMember() ? null : el("button", { class: "primary", onclick: () => openStay({ kind: "new", platform: "Direct", platforms: ["Direct"],
+      start: todayStr, end: addDays(todayStr, 1), status: "Confirmée" }) }, t("add_res"))));
+  wrap.append(el("div", { class: "legend" }, ...PLATFORMS.map((p) => platformChip(p, true)),
+    el("span", { class: "muted" }, t("overlap_legend"))));
+  wrap.append(el("div", { class: "cal-head" }, ...t("days_short").map((d) => el("span", {}, d))));
+  const cal = el("div", { class: "cal" });
+  const first = new Date(m); first.setDate(1 - ((first.getDay() + 6) % 7));
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(first); d.setDate(first.getDate() + i);
+    const ds = iso(d);
+    const cell = el("div", { class: "day" + (d.getMonth() !== m.getMonth() ? " out" : "") + (ds === todayStr ? " today" : ""),
+      onclick: () => openDay(ds) }, el("span", { class: "num" }, d.getDate()));
+    for (const it of state.items) {
+      if (it.status === "Annulée" || !(it.start <= ds && ds < it.end)) continue;
+      const isStart = it.start === ds || d.getDay() === 1;
+      cell.append(el("button", { class: "pill" + (isStart ? "" : " cont") + (it.overlap ? " warn" : ""),
+        style: `background:${COLORS[it.platform] || COLORS.Plusieurs}`, title: itemLabel(it),
+        onclick: (e) => { e.stopPropagation(); openStay(it); } }, (it.overlap ? "⚠ " : "") + (isStart ? itemLabel(it) : "·")));
+    }
+    cal.append(cell);
+  }
+  wrap.append(cal);
+  const live = state.items.filter((i) => i.status !== "Annulée");
+  const names = (arr) => arr.length ? arr.map(itemLabel).join(", ") : t("none");
+  wrap.append(el("div", { class: "card" }, el("h3", {}, t("today")),
+    el("p", {}, el("b", {}, t("arrivals") + " : "), names(live.filter((i) => i.start === todayStr))),
+    el("p", {}, el("b", {}, t("departures") + " : "), names(live.filter((i) => i.end === todayStr))),
+    el("p", {}, el("b", {}, t("in_house") + " : "), names(live.filter((i) => i.start < todayStr && todayStr < i.end)))));
+  const last = state.events.reduce((a, e) => (e.last_seen > a ? e.last_seen : a), "");
+  wrap.append(el("p", { class: "muted small" }, last ? t("synced", { d: new Date(last).toLocaleString(loc()) }) : t("not_synced")));
+  return wrap;
+}
+
+function openDay(ds) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    body.append(el("h3", {}, fmtDate(ds, { weekday: "long", day: "numeric", month: "long", year: "numeric" })));
+    const here = state.items.filter((i) => i.start <= ds && ds <= i.end);
+    if (!here.length) body.append(el("p", { class: "muted" }, t("day_empty")));
+    for (const it of here) body.append(stayRow(it, () => openStay(it)));
+    if (!isMember()) return;
+    body.append(el("button", { class: "primary", onclick: () => openStay({ kind: "new", platform: "Direct", platforms: ["Direct"],
+      start: ds, end: addDays(ds, 1), status: "Confirmée" }) }, t("new_here")),
+      el("button", { class: "ghost", onclick: () => openBlock(null, ds) }, t("block_here")));
+  });
+}
+
+// ---------- Fiche d'un séjour ----------
+function staffName(id) { return state.staff.find((s) => s.id === id)?.name; }
+function notifyText(r) {
+  const g = [r.adults ? `${r.adults} dewasa` : null, r.children ? `${r.children} anak` : null].filter(Boolean).join(", ");
+  return [`Halo ${staffName(r.staff_id) || ""},`, `Tugas kebersihan di ${CFG.LISTING_NAME}.`,
+    `Tamu: ${r.guest_name || r.platform}`, `Check-in: ${fmtIdDate(r.start_date)} – Check-out: ${fmtIdDate(r.end_date)}`,
+    g ? `Jumlah tamu: ${g}` : null, r.notes ? `Catatan: ${r.notes}` : null, "Terima kasih!"].filter(Boolean).join("\n");
+}
+const fmtIdDate = (s) => parse(s).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+
+function openStay(it) {
+  if (!isMember()) return openStayReadOnly(it);
+  if (it.kind === "res" && it.res.is_block) return openBlock(it.res);
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const isRes = it.kind === "res";
+    const r = isRes ? it.res : { platform: it.platform === "Plusieurs" ? it.platforms[0] : it.platform,
+      start_date: it.start, end_date: it.end, status: "Confirmée" };
+    const fin = isRes ? state.finances.get(it.id) : null;
+    body.append(el("div", { class: "panel-head" },
+      el("span", { class: "bar", style: `background:${COLORS[it.platform] || COLORS.Plusieurs}` }),
+      el("div", {}, el("h3", {}, isRes ? (r.guest_name || r.platform) : it.kind === "new" ? t("new_res") : t("detected")),
+        el("div", { class: "muted" }, `${fmtDate(it.start)} → ${fmtDate(it.end)} · ${nights(it.start, it.end)} ${t("nights")}`,
+          isRes && isEstimatedEnd(r) ? el("span", { class: "badge warn" }, t("est_departure")) : null),
+        isRes && r.rating != null ? el("div", { class: "stars" }, stars(r.rating)) : null)));
+    if (it.kind === "ical") body.append(el("p", { class: "muted" }, t("blocked_on", { p: it.platforms.join(", ") })));
+    if (it.overlap) body.append(el("p", { class: "warn-text" }, t("overlap_warn")));
+
+    const f = el("form", { class: "form" });
+    const opt = (v, label, cur) => el("option", { value: v, selected: String(cur ?? "") === String(v) }, label);
+    f.append(el("div", { class: "grid" },
+      el("label", {}, t("guest"), el("input", { name: "guest_name", value: r.guest_name || "", maxlength: 120 })),
+      el("label", {}, t("platform"), el("select", { name: "platform" }, ...PLATFORMS.map((p) => opt(p, p, r.platform)))),
+      el("label", {}, t("arrival"), el("input", { type: "date", name: "start_date", value: r.start_date, required: true })),
+      el("label", {}, t("departure"), el("input", { type: "date", name: "end_date", value: r.end_date, required: true })),
+      el("label", {}, t("adults"), el("input", { type: "number", name: "adults", min: 0, max: 20, value: r.adults ?? "" })),
+      el("label", {}, t("children"), el("input", { type: "number", name: "children", min: 0, max: 20, value: r.children ?? "" })),
+      el("label", {}, t("ref"), el("input", { name: "booking_ref", value: r.booking_ref || "", maxlength: 60 })),
+      el("label", {}, t("status"), el("select", { name: "status" }, ...["Reçue", "Confirmée", "Annulée"].map((s) => opt(s, t("st_" + s), r.status))))));
+    // Affectation ménage
+    const staffSel = el("select", { name: "staff_id" }, opt("", t("nobody"), r.staff_id),
+      ...state.staff.filter((s) => s.active).map((s) => opt(s.id, s.name, r.staff_id)));
+    const notify = el("div", { class: "row" });
+    const refreshNotify = () => {
+      notify.replaceChildren();
+      const s = state.staff.find((x) => String(x.id) === staffSel.value);
+      if (!s || !isRes) return;
+      const rr = { ...r, staff_id: s.id };
+      const msg = notifyText(rr);
+      notify.append(s.phone ? el("a", { class: "btn wa", target: "_blank", rel: "noopener",
+        href: `https://wa.me/${s.phone.replace(/\D/g, "")}?text=${encodeURIComponent(msg)}` }, "💬 " + t("notify_wa"))
+        : el("span", { class: "muted small" }, t("no_phone")));
+      notify.append(s.email ? el("a", { class: "btn",
+        href: `mailto:${encodeURIComponent(s.email)}?subject=${encodeURIComponent("Tugas kebersihan – " + fmtIdDate(r.end_date))}&body=${encodeURIComponent(msg)}` }, "✉ " + t("notify_mail"))
+        : el("span", { class: "muted small" }, t("no_email")));
+    };
+    staffSel.addEventListener("change", refreshNotify);
+    f.append(el("label", {}, t("cleaning_by"), staffSel), notify);
+    refreshNotify();
+    f.append(el("label", {}, t("notes"), el("textarea", { name: "notes", rows: 3, maxlength: 2000 }, r.notes || "")));
+    // Montants
+    if (isFinance()) {
+      const fs = el("fieldset", {}, el("legend", {}, t("amounts")), el("div", { class: "grid" },
+        el("label", {}, t("payout"), el("input", { type: "number", name: "payout_idr", min: 0, step: 1, value: fin?.payout_idr ?? "" })),
+        el("label", {}, t("payout_eur"), el("input", { type: "number", name: "payout_eur", min: 0, step: "0.01",
+          value: fin?.payout_idr && fin?.fx_eur_idr ? (+fin.payout_idr / +fin.fx_eur_idr).toFixed(2) : "" })),
+        el("label", {}, t("booked_on"), el("input", { type: "date", name: "booked_on", value: fin?.booked_on ?? "" })),
+        el("label", {}, t("fx"), el("input", { type: "number", name: "fx_eur_idr", min: 0, step: "0.0001", value: fin?.fx_eur_idr ?? "" })),
+        el("label", { class: "not-direct" }, t("gross"), el("input", { type: "number", name: "gross_idr", min: 0, step: 1, value: fin?.gross_idr ?? "" })),
+        el("label", { class: "not-direct" }, t("commission"), el("input", { type: "number", name: "commission_idr", min: 0, step: 1, value: fin?.commission_idr ?? "" }))),
+        el("p", { class: "muted small" }, t("payout_hint")));
+      // Versement : on saisit en IDR ou en EUR, l'autre se calcule avec le taux.
+      const ensureRate = async () => {
+        if (+f.fx_eur_idr.value) return;
+        try { f.fx_eur_idr.value = await fetchRate(f.booked_on.value || todayStr); } catch { f.fx_eur_idr.value = state.fallbackRate; }
+      };
+      const toEur = () => { const fx = +f.fx_eur_idr.value; f.payout_eur.value = f.payout_idr.value && fx ? (+f.payout_idr.value / fx).toFixed(2) : ""; };
+      const toIdr = () => { const fx = +f.fx_eur_idr.value; f.payout_idr.value = f.payout_eur.value && fx ? Math.round(+f.payout_eur.value * fx) : ""; };
+      setTimeout(() => {
+        f.payout_idr.addEventListener("input", async () => { await ensureRate(); toEur(); });
+        f.payout_eur.addEventListener("input", async () => { await ensureRate(); toIdr(); });
+        f.fx_eur_idr.addEventListener("input", toEur);
+        f.booked_on.addEventListener("change", async () => {
+          try { f.fx_eur_idr.value = await fetchRate(f.booked_on.value || todayStr); toEur(); } catch {}
+        });
+        // Réservation directe : pas de prix voyageur ni de commission.
+        const direct = () => fs.querySelectorAll(".not-direct").forEach((n) => (n.hidden = f.platform.value === "Direct"));
+        f.platform.addEventListener("change", direct); direct();
+      });
+      f.append(fs);
+    }
+    const msgEl = el("p", { class: "msg" });
+    f.append(msgEl, el("div", { class: "row" },
+      isRes && isFinance() ? el("button", { type: "button", class: "danger", onclick: async () => {
+        if (!confirm(t("confirm_delete"))) return;
+        const { error } = await sb.from("reservations").delete().eq("id", it.id);
+        if (error) return (msgEl.textContent = t("refused", { e: error.message }));
+        closePanel(); loadAll();
+      } }, t("delete")) : null,
+      el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")),
+      el("button", { type: "submit", class: "primary" }, t("save"))));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const v = (k) => (f[k].value ?? "").trim() || null;
+      const num = (k) => (f[k].value === "" ? null : +f[k].value);
+      const row = { platform: v("platform"), guest_name: v("guest_name"), start_date: v("start_date"), end_date: v("end_date"),
+        booking_ref: v("booking_ref"), status: v("status"), notes: v("notes"), adults: num("adults"), children: num("children"),
+        staff_id: num("staff_id") };
+      if (!row.start_date || !row.end_date || row.end_date <= row.start_date) return (msgEl.textContent = t("end_after_start"));
+      let id = isRes ? it.id : null, error;
+      if (id) ({ error } = await sb.from("reservations").update(row).eq("id", id));
+      else { const res = await sb.from("reservations").insert(row).select("id").single(); error = res.error; id = res.data?.id; }
+      if (error) return (msgEl.textContent = t("refused", { e: error.message }));
+      if (isFinance() && ["payout_idr", "payout_eur", "fx_eur_idr", "booked_on", "gross_idr", "commission_idr"].some((k) => f[k].value)) {
+        const direct = row.platform === "Direct";
+        const finRow = { reservation_id: id, payout_idr: num("payout_idr"), fx_eur_idr: num("fx_eur_idr"),
+          booked_on: f.booked_on.value || null, gross_idr: direct ? null : num("gross_idr"), commission_idr: direct ? null : num("commission_idr") };
+        if (finRow.payout_idr && !finRow.fx_eur_idr) { try { finRow.fx_eur_idr = await fetchRate(finRow.booked_on || todayStr); } catch {} }
+        const { error: fe } = await sb.from("reservation_finances").upsert(finRow);
+        if (fe) return (msgEl.textContent = t("refused", { e: fe.message }));
+      }
+      closePanel(); await loadAll();
+    });
+    body.append(f);
+    // Messages et avis
+    if (isRes) {
+      const msgs = state.messages.filter((m) => m.reservation_id === it.id);
+      body.append(el("h4", {}, t("messages")));
+      if (!msgs.length) body.append(el("p", { class: "muted small" }, t("no_messages")));
+      for (const m of msgs) body.append(el("div", { class: "bubble" },
+        el("div", { class: "muted small" }, [m.author, m.sent_at ? new Date(m.sent_at).toLocaleString(loc()) : ""].filter(Boolean).join(" · ")),
+        el("div", {}, m.body)));
+      if (r.review) body.append(el("h4", {}, t("review")), el("blockquote", {}, r.review));
+    }
+  });
+}
+// ---------- Fiche en lecture seule (personnel de ménage) ----------
+function openStayReadOnly(it) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const r = it.res || {};
+    const line = (k, v) => v ? el("p", {}, el("b", {}, t(k) + " : "), v) : null;
+    body.append(el("div", { class: "panel-head" },
+      el("span", { class: "bar", style: `background:${COLORS[it.platform] || COLORS.Plusieurs}` }),
+      el("div", {}, el("h3", {}, itemLabel(it)),
+        el("div", { class: "muted" }, `${fmtDate(it.start)} → ${fmtDate(it.end)} · ${nights(it.start, it.end)} ${t("nights")}`))),
+      line("platform", it.platforms.join(", ")),
+      line("guests", guestsShort(r)),
+      line("cleaning_by", r.staff_id ? staffName(r.staff_id) : null),
+      line("status", it.status ? t("st_" + it.status) : null),
+      r.notes ? el("blockquote", {}, r.notes) : null,
+      el("p", { class: "muted small" }, t("read_only")));
+  });
+}
+
+// ---------- Blocage de dates (fermé sur toutes les plateformes via l'export iCal) ----------
+function openBlock(r, startDate) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const start = r?.start_date || startDate || todayStr;
+    const f = el("form", { class: "form" },
+      el("h3", {}, "🚫 " + t("block_title")),
+      el("p", { class: "muted small" }, t("block_hint")),
+      el("div", { class: "grid" },
+        el("label", {}, t("arrival"), el("input", { type: "date", name: "start_date", value: start, required: true })),
+        el("label", {}, t("departure"), el("input", { type: "date", name: "end_date", value: r?.end_date || addDays(start, 1), required: true }))),
+      el("label", {}, t("block_comment"), el("textarea", { name: "notes", rows: 3, maxlength: 2000 }, r?.notes || "")));
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("div", { class: "row" },
+      r ? el("button", { type: "button", class: "danger", onclick: async () => {
+        if (!confirm(t("unblock_confirm"))) return;
+        const { error } = await sb.from("reservations").delete().eq("id", r.id);
+        if (error) return (msg.textContent = t("refused", { e: error.message }));
+        closePanel(); loadAll();
+      } }, t("unblock")) : null,
+      el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")),
+      el("button", { type: "submit", class: "primary" }, t("save"))));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const row = { platform: "Direct", is_block: true, status: "Confirmée", guest_name: null,
+        start_date: f.start_date.value, end_date: f.end_date.value, notes: f.notes.value.trim() || null };
+      if (!row.start_date || !row.end_date || row.end_date <= row.start_date) return (msg.textContent = t("end_after_start"));
+      const { error } = r ? await sb.from("reservations").update(row).eq("id", r.id) : await sb.from("reservations").insert(row);
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    });
+    body.append(f);
+  });
+}
+
+async function fetchRate(date) {
+  const r = await fetch(`https://api.frankfurter.dev/v1/${date}?from=EUR&to=IDR`);
+  if (!r.ok) throw new Error("rate");
+  return (await r.json()).rates.IDR;
+}
+
+// =====================================================================
+// Séjours
+// =====================================================================
+function stayRow(it, onclick) {
+  const fin = it.kind === "res" ? state.finances.get(it.id) : null;
+  const cancelled = it.status === "Annulée";
+  return el("button", { class: "stay" + (cancelled ? " cancelled" : ""), onclick },
+    el("span", { class: "bar", style: `background:${COLORS[it.platform] || COLORS.Plusieurs}` }),
+    el("div", {},
+      el("div", { class: "who" }, itemLabel(it)),
+      el("div", { class: "muted small" }, `${fmtDate(it.start)} → ${fmtDate(it.end)} · ${nights(it.start, it.end)} ${t("nights")} · ${it.platforms.join(", ")}`,
+        it.kind === "res" && isEstimatedEnd(it.res) ? ` · ${t("est_departure")}` : ""),
+      it.res?.staff_id ? el("div", { class: "muted small" }, `🧹 ${staffName(it.res.staff_id) || ""}`) : null,
+      it.res?.notes ? el("div", { class: "muted small" }, it.res.notes) : null),
+    el("div", { class: "right" },
+      el("span", { class: "badge" + (it.overlap ? " warn" : "") }, it.overlap ? "⚠" : t("st_" + it.status)),
+      isFinance() && fin?.payout_idr ? el("span", { class: "muted small" }, fmtIDR(+fin.payout_idr)) : null));
+}
+function viewList() {
+  const wrap = el("section", { class: "tab" });
+  const cb = el("input", { type: "checkbox", checked: state.showPast, onchange: (e) => { state.showPast = e.target.checked; renderAll(); } });
+  wrap.append(el("div", { class: "toolbar" }, el("h2", {}, t("upcoming")), el("span", { class: "spacer" }),
+    el("label", { class: "inline" }, cb, t("show_past"))));
+  const list = el("div", { class: "stay-list" });
+  const items = state.items.filter((i) => state.showPast || i.end >= todayStr);
+  if (!items.length) list.append(el("p", { class: "muted" }, t("no_stays")));
+  for (const it of items) list.append(stayRow(it, () => openStay(it)));
+  wrap.append(list);
+  return wrap;
+}
+
+// =====================================================================
+// Travail (ménage)
+// =====================================================================
+const VS = ["tres_propre", "peu_sale", "sale", "tres_sale"];
+const GM = ["discret", "sympa", "froid", "desagreable"];
+const BEDS = ["lit", "sofabed", "matelas", "lit_bebe"];
+const CLEAN = ["room", "living", "kitchen", "bathroom"];
+const OUT = ["arrosage", "terrasse", "vitres"];
+// Affectation directe depuis l'onglet Travail : met à jour "Ménage par" du séjour (calendrier).
+function assignSelect(r) {
+  const sel = el("select", { class: "assign", title: t("cleaning_by") },
+    el("option", { value: "" }, t("unassigned")),
+    ...state.staff.filter((s) => s.active || s.id === r.staff_id).map((s) => el("option", { value: s.id, selected: s.id === r.staff_id }, "🧹 " + s.name)));
+  sel.addEventListener("change", async () => {
+    const { error } = await sb.from("reservations").update({ staff_id: sel.value ? +sel.value : null }).eq("id", r.id);
+    if (error) return alert(t("refused", { e: error.message }));
+    r.staff_id = sel.value ? +sel.value : null; sel.classList.add("saved"); debounceReload();
+  });
+  return sel;
+}
+const doneFor = (r) => state.reports.some((w) => w.reservation_id === r.id);
+function viewWork() {
+  const wrap = el("section", { class: "tab" });
+  wrap.append(el("h2", {}, t("work_title")));
+  if (isMenage() && state.myStaffId) {
+    const pref = todayStr.slice(0, 7);
+    const n = state.reports.filter((w) => w.staff_id === state.myStaffId && w.report_date.startsWith(pref)).length;
+    wrap.append(el("div", { class: "kpis" }, kpi(t("jobs_this_month"), n, monthName(now.getFullYear(), now.getMonth()))));
+  }
+  // Séjours à venir et leur affectation
+  const upcoming = state.reservations.filter((r) => r.status !== "Annulée" && r.end_date >= addDays(todayStr, -2)
+    && (!isMenage() || (state.myStaffId && r.staff_id === state.myStaffId))).slice(0, 30);
+  wrap.append(el("h3", {}, isMenage() ? t("my_jobs") : t("assigned")));
+  const list = el("div", { class: "stay-list" });
+  for (const r of upcoming) {
+    const it = state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status };
+    list.append(el("div", { class: "stay static" },
+      el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
+      el("div", {}, el("div", { class: "who" }, itemLabel(it)),
+        el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)} · ${nights(r.start_date, r.end_date)} ${t("nights")}`),
+        r.notes ? el("div", { class: "muted small" }, r.notes) : null),
+      el("div", { class: "right" }, isMember() ? assignSelect(r) : el("span", { class: "badge" }, r.staff_id ? "🧹 " + (staffName(r.staff_id) || "") : t("unassigned")),
+        doneFor(r) ? el("span", { class: "badge ok" }, "✓ " + t("job_done")) : null,
+        isMember() ? el("button", { class: "link", onclick: () => openStay(it) }, "✎") : null)));
+  }
+  if (!upcoming.length) list.append(el("p", { class: "muted" }, t("no_stays")));
+  wrap.append(list);
+  // Formulaire du rapport du jour
+  if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
+  const f = el("form", { class: "card form" });
+  const check = (name, vals, prefix, cur = []) => el("div", { class: "checks" },
+    ...vals.map((v) => el("label", { class: "inline" }, el("input", { type: "checkbox", name, value: v, checked: cur.includes(v) }), t(prefix + v))));
+  const radio = (name, vals, prefix) => el("div", { class: "checks" },
+    ...vals.map((v) => el("label", { class: "inline" }, el("input", { type: "radio", name, value: v }), t(prefix + v))));
+  const stays = state.reservations.filter((r) => r.status !== "Annulée" && r.end_date >= addDays(todayStr, -7) && r.start_date <= addDays(todayStr, 7)
+    && (!isMenage() || r.staff_id === state.myStaffId));
+  f.append(el("h3", {}, t("report_today")), el("div", { class: "grid" },
+    el("label", {}, t("date"), el("input", { type: "date", name: "report_date", value: todayStr, required: true })),
+    isMenage() ? el("input", { type: "hidden", name: "staff_id", value: state.myStaffId }) :
+      el("label", {}, t("staff"), el("select", { name: "staff_id", required: true }, ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name)))),
+    el("label", {}, t("stay"), el("select", { name: "reservation_id" }, el("option", { value: "" }, t("none_stay")),
+      ...stays.map((r) => el("option", { value: r.id }, `${r.guest_name || r.platform} (${fmtDate(r.start_date)} → ${fmtDate(r.end_date)})`))))),
+    el("h4", {}, t("villa_state")), radio("villa_state", VS, "vs_"),
+    el("h4", {}, t("guest_mood")), radio("guest_mood", GM, "gm_"),
+    el("h4", {}, t("beds")), check("beds", BEDS, "b_"),
+    el("h4", {}, t("cleaning")), check("cleaning", CLEAN, "c_"),
+    el("h4", {}, t("outdoor")), check("outdoor", OUT, "o_"),
+    el("label", {}, t("report_notes"), el("textarea", { name: "notes", rows: 3, maxlength: 2000 })));
+  const msg = el("p", { class: "msg" });
+  f.append(el("p", { class: "muted small" }, t("done_hint")), msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"),
+      reservation_id: fd.get("reservation_id") ? +fd.get("reservation_id") : null,
+      villa_state: fd.get("villa_state") || null, guest_mood: fd.get("guest_mood") || null,
+      beds: fd.getAll("beds"), cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor"), notes: fd.get("notes") || null };
+    const { error } = await sb.from("work_reports").upsert(row, { onConflict: "staff_id,report_date" });
+    msg.classList.toggle("ok", !error);
+    msg.textContent = error ? t("refused", { e: error.message }) : t("report_saved");
+    if (!error) setTimeout(loadAll, 600);
+  });
+  wrap.append(f);
+  // Rapports récents
+  wrap.append(el("h3", {}, t("recent_reports")));
+  const reps = state.reports.filter((x) => !isMenage() || x.staff_id === state.myStaffId).slice(0, 30);
+  if (!reps.length) wrap.append(el("p", { class: "muted" }, t("no_reports")));
+  for (const x of reps) {
+    const res = state.reservations.find((r) => r.id === x.reservation_id);
+    wrap.append(el("div", { class: "card small" },
+      el("b", {}, `${fmtDate(x.report_date)} · ${staffName(x.staff_id) || ""}`), res ? ` · ${res.guest_name || res.platform}` : "",
+      el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null].filter(Boolean).join(" · ")),
+      el("div", { class: "muted" }, [...x.beds.map((v) => t("b_" + v)), ...x.cleaning.map((v) => t("c_" + v)), ...x.outdoor.map((v) => t("o_" + v))].join(", ")),
+      x.notes ? el("div", { class: "warn-text" }, "⚠ " + x.notes) : null));
+  }
+  return wrap;
+}
+
+// =====================================================================
+// Revenus
+// =====================================================================
+function computeYear(y) {
+  return revenueRows({ year: y, reservations: state.reservations, finances: state.finances, invoices: state.invoices,
+    items: state.items, settings: state.settings, salaries: state.salaries, fallbackRate: state.fallbackRate,
+    staffIds: state.staff.filter((s) => s.active).map((s) => s.id), reports: state.reports,
+    daily: state.daily, expenses: state.purchases, today: todayStr });
+}
+const yearNav = (title) => [
+  el("button", { onclick: () => { state.year--; renderAll(); }, "aria-label": "‹" }, "‹"), el("h2", {}, title),
+  el("button", { onclick: () => { state.year++; renderAll(); }, "aria-label": "›" }, "›")];
+
+// Colonnes du tableau des revenus : ordre et colonnes masquées gardés dans le navigateur.
+function revColumns() {
+  const idr = (v) => (v ? fmtIDR(v) : "–");
+  const commOf = (r) => PLATFORMS.reduce((a, p) => a + (r.comm[p] || 0), 0);
+  return [
+    { k: "stays", h: t("stays"), v: (r) => r.stays, f: (v) => v },
+    { k: "occ", h: t("occupancy"), v: (r) => r.occ, f: fmtPct, tot: (rs) => { const n = rs.reduce((a, r) => a + r.nights, 0), d = rs.reduce((a, r) => a + r.days, 0); return d ? n / d : 0; } },
+    ...PLATFORMS.map((p) => ({ k: "p:" + p, h: p, v: (r) => r.by[p], f: idr })),
+    { k: "total", h: t("total_idr"), v: (r) => r.totalIdr, f: fmtIDR },
+    { k: "comm", h: t("commissions"), v: commOf, f: idr },
+    { k: "salary", h: t("salaries"), v: (r) => r.salaryIdr, f: idr },
+    { k: "daily", h: t("tab_daily"), v: (r) => r.dailyIdr, f: idr },
+    { k: "expenses", h: t("tab_purchases"), v: (r) => r.expensesIdr, f: idr },
+    { k: "fixed", h: t("fixed_costs"), v: (r) => r.elecIdr + r.internetIdr, f: idr },
+    { k: "tax", h: t("taxes"), v: (r) => r.taxIdr, f: idr },
+    { k: "charges", h: t("charges"), v: (r) => r.chargesIdr, f: idr },
+    { k: "net", h: t("net_after"), v: (r) => r.netIdr, f: fmtIDR },
+    { k: "eur", h: t("total_eur"), v: (r) => r.eur, f: fmtEUR, b: true },
+    { k: "neteur", h: t("net_after_eur"), v: (r) => r.netEur, f: fmtEUR, b: true },
+  ];
+}
+function loadColPrefs(cols) {
+  let pr = {};
+  try { pr = JSON.parse(store.get("rev_cols") || "{}"); } catch {}
+  const keys = cols.map((c) => c.k);
+  const order = (pr.order || []).filter((k) => keys.includes(k));
+  for (const k of keys) if (!order.includes(k)) order.push(k);
+  return { order, hidden: (pr.hidden || ["salary", "fixed", "tax"]).filter((k) => keys.includes(k)) };
+}
+const saveColPrefs = (pr) => store.set("rev_cols", JSON.stringify(pr));
+
+function viewRevenue() {
+  const y = state.year;
+  const wrap = el("section", { class: "tab" });
+  const { rows, occupancyYear } = computeYear(y);
+  rows.forEach((r) => (r.days = daysInMonthOf(y, r.month)));
+  const cols = revColumns();
+  const pr = loadColPrefs(cols);
+  const flt = state.revFilter || (state.revFilter = { from: 0, to: 11, hideEmpty: false });
+  const shown = rows.filter((r) => r.month >= flt.from && r.month <= flt.to && (!flt.hideEmpty || r.stays || r.totalIdr || r.chargesIdr));
+  const visible = pr.order.map((k) => cols.find((c) => c.k === k)).filter((c) => !pr.hidden.includes(c.k));
+  wrap.append(el("div", { class: "toolbar" }, ...yearNav(y), el("span", { class: "spacer" }),
+    el("button", { class: "ghost", onclick: () => exportCsv(y, shown, visible) }, t("export_xls"))));
+  // Rendement locatif
+  const invest = +(state.settings.investment?.amount) || 0;
+  const yl = yieldToDate(rows, invest, y, todayStr);
+  const sub = (eur, ann) => `${fmtEUR(eur)} · ${t("projection")} ${fmtPct(ann)}`;
+  wrap.append(el("div", { class: "kpis" },
+    kpi(t("yield_gross"), invest ? fmtPct(yl.grossPct) : "–", invest ? sub(yl.gross, yl.grossAnnualPct) : t("no_invest")),
+    kpi(t("yield_net"), invest ? fmtPct(yl.netPct) : "–", invest ? sub(yl.net, yl.netAnnualPct) : t("no_invest")),
+    kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`),
+    kpi(t("invest"), fmtEUR(invest), t("yield_title", { y, n: yl.months }))));
+  wrap.append(el("p", { class: "muted small" }, t("rev_hint")));
+  // Filtres
+  const monthOpts = (cur) => Array.from({ length: 12 }, (_, m) => el("option", { value: m, selected: m === cur }, monthName(y, m)));
+  const fromSel = el("select", { onchange: (e) => { flt.from = +e.target.value; if (flt.to < flt.from) flt.to = flt.from; renderAll(); } }, ...monthOpts(flt.from));
+  const toSel = el("select", { onchange: (e) => { flt.to = +e.target.value; if (flt.from > flt.to) flt.from = flt.to; renderAll(); } }, ...monthOpts(flt.to));
+  const colBox = el("details", { class: "colpick" }, el("summary", {}, "☰ " + t("columns")), el("div", { class: "colpanel" },
+    el("p", { class: "muted small" }, t("columns_hint")),
+    ...pr.order.map((k, i) => {
+      const c = cols.find((x) => x.k === k);
+      return el("div", { class: "colrow" },
+        el("label", { class: "inline" }, el("input", { type: "checkbox", checked: !pr.hidden.includes(k), onchange: (e) => {
+          pr.hidden = e.target.checked ? pr.hidden.filter((x) => x !== k) : [...pr.hidden, k]; saveColPrefs(pr); state.colOpen = true; renderAll();
+        } }), c.h),
+        el("span", { class: "spacer" }),
+        el("button", { type: "button", class: "mini", disabled: i === 0, "aria-label": "↑", onclick: () => { moveCol(pr, k, -1); state.colOpen = true; renderAll(); } }, "↑"),
+        el("button", { type: "button", class: "mini", disabled: i === pr.order.length - 1, "aria-label": "↓", onclick: () => { moveCol(pr, k, 1); state.colOpen = true; renderAll(); } }, "↓"));
+    }),
+    el("button", { type: "button", class: "link", onclick: () => { store.set("rev_cols", ""); state.colOpen = true; renderAll(); } }, t("reset_cols"))));
+  if (state.colOpen) { colBox.open = true; state.colOpen = false; }
+  wrap.append(el("div", { class: "filters" },
+    el("label", {}, t("from_month"), fromSel), el("label", {}, t("to_month"), toSel),
+    el("label", { class: "inline" }, el("input", { type: "checkbox", checked: flt.hideEmpty, onchange: (e) => { flt.hideEmpty = e.target.checked; renderAll(); } }), t("hide_empty")),
+    (flt.from !== 0 || flt.to !== 11 || flt.hideEmpty) ? el("button", { class: "link", onclick: () => { state.revFilter = null; renderAll(); } }, t("clear_filters")) : null,
+    el("span", { class: "spacer" }), colBox));
+  // Tableau (en-têtes déplaçables à la souris)
+  const ths = visible.map((c) => {
+    const th = el("th", { draggable: "true", class: "drag", title: t("drag_hint") }, c.h);
+    th.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", c.k); th.classList.add("dragging"); });
+    th.addEventListener("dragend", () => th.classList.remove("dragging"));
+    th.addEventListener("dragover", (e) => { e.preventDefault(); th.classList.add("drop"); });
+    th.addEventListener("dragleave", () => th.classList.remove("drop"));
+    th.addEventListener("drop", (e) => {
+      e.preventDefault(); const from = e.dataTransfer.getData("text/plain"); if (!from || from === c.k) return;
+      pr.order.splice(pr.order.indexOf(from), 1); pr.order.splice(pr.order.indexOf(c.k), 0, from);
+      saveColPrefs(pr); renderAll();
+    });
+    return th;
+  });
+  const tb = el("tbody");
+  for (const r of shown) tb.append(el("tr", {}, el("td", {}, monthName(y, r.month)),
+    ...visible.map((c) => { const v = c.f(c.v(r)); return el("td", {}, c.b ? el("b", {}, v) : v); })));
+  if (!shown.length) tb.append(el("tr", {}, el("td", { colspan: visible.length + 1, class: "muted" }, t("no_rows"))));
+  const tot = (c) => c.tot ? c.tot(shown) : shown.reduce((a, r) => a + (+c.v(r) || 0), 0);
+  wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+    el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...ths)), tb,
+    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...visible.map((c) => el("td", {}, c.f(tot(c)))))))));
+  // Commissions par plateforme
+  const commTb = el("tbody");
+  for (const p of PLATFORMS.filter((p) => p !== "Direct")) {
+    const v = rows.reduce((a, r) => (r.comm[p] == null ? a : (a ?? 0) + r.comm[p]), null);
+    const rev = rows.reduce((a, r) => a + r.by[p], 0);
+    commTb.append(el("tr", {}, el("td", {}, platformChip(p, false)), el("td", {}, v == null ? t("comm_na") : fmtIDR(v)),
+      el("td", {}, v != null && rev ? fmtPct(v / (rev + v)) : "")));
+  }
+  wrap.append(el("h3", {}, t("commission_by_platform")), el("div", { class: "table-wrap" }, el("table", { class: "rev" }, commTb)),
+    el("p", { class: "muted small" }, t("comm_trip_note")));
+  // Factures Booking (repliées par défaut)
+  const inv = el("details", { class: "card" }, el("summary", {}, `${t("booking_invoices")} (${state.invoices.length})`));
+  const it = el("tbody");
+  for (const x of state.invoices) {
+    const net = (+x.sales_idr || 0) - (+x.fees_idr || 0);
+    it.append(el("tr", {}, el("td", {}, parse(x.month).toLocaleDateString(loc(), { month: "long", year: "numeric" })),
+      el("td", {}, x.invoice_no || ""), el("td", {}, fmtIDR(+x.sales_idr)), el("td", {}, fmtIDR(+x.fees_idr)),
+      el("td", {}, fmtIDR(net)), el("td", {}, x.fx_eur_idr ? fmtEUR(net / +x.fx_eur_idr) : "–")));
+  }
+  inv.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+    el("thead", {}, el("tr", {}, ...[t("month_departures"), t("invoice_no"), t("sales"), t("fees"), t("net") + " (IDR)", t("net") + " (EUR)"].map((h) => el("th", {}, h)))), it)),
+    el("button", { class: "ghost", onclick: openInvoice }, t("add_invoice")));
+  wrap.append(inv);
+  return wrap;
+}
+const daysInMonthOf = (y, m) => new Date(y, m + 1, 0).getDate();
+function moveCol(pr, k, d) {
+  const i = pr.order.indexOf(k), j = i + d; if (j < 0 || j >= pr.order.length) return;
+  [pr.order[i], pr.order[j]] = [pr.order[j], pr.order[i]]; saveColPrefs(pr);
+}
+const kpi = (label, big, small) => el("div", { class: "kpi" }, el("div", { class: "muted small" }, label), el("div", { class: "big" }, big), el("div", { class: "muted small" }, small));
+
+function openInvoice() {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const f = el("form", { class: "form" }, el("h3", {}, t("booking_invoices")), el("div", { class: "grid" },
+      el("label", {}, t("month_departures"), el("input", { type: "month", name: "month", required: true })),
+      el("label", {}, t("invoice_no"), el("input", { name: "invoice_no", maxlength: 40 })),
+      el("label", {}, t("sales"), el("input", { type: "number", name: "sales_idr", min: 0, step: 1, required: true })),
+      el("label", {}, t("fees"), el("input", { type: "number", name: "fees_idr", min: 0, step: 1, required: true })),
+      el("label", {}, t("invoice_date"), el("input", { type: "date", name: "invoice_date" })),
+      el("label", {}, t("fx"), el("input", { type: "number", name: "fx_eur_idr", min: 0, step: "0.0001" }))));
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("button", { class: "primary", type: "submit" }, t("save")));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      const row = { month: fd.get("month") + "-01", invoice_no: fd.get("invoice_no") || null, sales_idr: +fd.get("sales_idr"),
+        fees_idr: +fd.get("fees_idr"), invoice_date: fd.get("invoice_date") || null, fx_eur_idr: fd.get("fx_eur_idr") ? +fd.get("fx_eur_idr") : null };
+      if (!row.fx_eur_idr) { try { row.fx_eur_idr = await fetchRate(row.invoice_date || todayStr); } catch {} }
+      const { error } = await sb.from("booking_invoices").upsert(row);
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    });
+    body.append(f);
+  });
+}
+
+function exportCsv(y, rows, cols) {
+  const num = (v) => (Math.round((+v || 0) * 100) / 100).toString().replace(".", ",");
+  const head = [t("month"), ...cols.map((c) => c.h)];
+  const lines = [head, ...rows.map((r) => [monthName(y, r.month), ...cols.map((c) => c.k === "occ" ? num(r.occ * 100) + "%" : num(c.v(r)))])];
+  const csv = "﻿" + lines.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), download: `revenus-${y}.csv` });
+  document.body.append(a); a.click(); a.remove();
+}
+
+// =====================================================================
+// Charges : salaires (par intervention), achats quotidiens, coûts fixes, dépenses, impôts
+// =====================================================================
+function viewCharges() {
+  const y = state.year;
+  const wrap = el("section", { class: "tab" });
+  wrap.append(el("div", { class: "toolbar" }, ...yearNav(t("charges_title", { y }))));
+  const { rows } = computeYear(y);
+  const staff = state.staff.filter((s) => s.active);
+  const fixed = state.settings.fixed_salaries || {};
+  const salOf = (sid, m) => state.salaries.find((s) => s.staff_id === sid && s.month === `${y}-${String(m + 1).padStart(2, "0")}-01`);
+  wrap.append(el("p", { class: "muted small" }, t("salary_hint")));
+  const tb = el("tbody");
+  for (let m = 0; m < 12; m++) {
+    const r = rows[m];
+    tb.append(el("tr", {}, el("td", {}, monthName(y, m)),
+      ...staff.flatMap((s) => {
+        const inp = el("input", { type: "number", step: 10000, class: "cell-input", value: salOf(s.id, m)?.amount_idr ?? "", placeholder: t("adjustment") });
+        inp.addEventListener("change", async () => {
+          const month = `${y}-${String(m + 1).padStart(2, "0")}-01`;
+          const { error } = inp.value === "" ? await sb.from("staff_salaries").delete().eq("staff_id", s.id).eq("month", month)
+            : await sb.from("staff_salaries").upsert({ staff_id: s.id, month, amount_idr: +inp.value });
+          inp.classList.toggle("saved", !error); if (!error) setTimeout(loadAll, 400);
+        });
+        const n = r.interventions?.[s.id] || 0;
+        return [el("td", { class: "num-c" }, el("b", {}, n)),
+          el("td", {}, el("div", { class: "small" }, `${n} × ${fmtIDR(+fixed[s.id] || 0)} = `, el("b", {}, fmtIDR(r.salaryBy?.[s.id] || 0))), inp)];
+      }),
+      el("td", {}, r.dailyIdr ? fmtIDR(r.dailyIdr) : "–"), el("td", {}, r.elecIdr ? fmtIDR(r.elecIdr) : "–"),
+      el("td", {}, r.internetIdr ? fmtIDR(r.internetIdr) : "–"), el("td", {}, r.expensesIdr ? fmtIDR(r.expensesIdr) : "–"),
+      el("td", {}, r.taxIdr ? fmtIDR(r.taxIdr) : "–"), el("td", {}, el("b", {}, fmtIDR(r.chargesIdr)))));
+  }
+  const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+  wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+    el("thead", {}, el("tr", {}, el("th", {}, t("month")),
+      ...staff.flatMap((s) => [el("th", {}, `${s.name} · ${t("jobs_count")}`), el("th", {}, `${s.name} · ${t("salary")}`)]),
+      el("th", {}, t("tab_daily")), el("th", {}, t("electricity")), el("th", {}, t("internet")), el("th", {}, t("tab_purchases")),
+      el("th", {}, t("taxes")), el("th", {}, t("total")))), tb,
+    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")),
+      ...staff.flatMap((s) => [el("td", { class: "num-c" }, rows.reduce((a, r) => a + (r.interventions?.[s.id] || 0), 0)),
+        el("td", {}, fmtIDR(rows.reduce((a, r) => a + (r.salaryBy?.[s.id] || 0), 0)))]),
+      el("td", {}, fmtIDR(sum("dailyIdr"))), el("td", {}, fmtIDR(sum("elecIdr"))), el("td", {}, fmtIDR(sum("internetIdr"))),
+      el("td", {}, fmtIDR(sum("expensesIdr"))), el("td", {}, fmtIDR(sum("taxIdr"))), el("td", {}, fmtIDR(sum("chargesIdr"))))))));
+  wrap.append(chargesSettings(staff));
+  return wrap;
+}
+// Hypothèses de charges (en bas de l'onglet Charges) : coûts fixes, investissement, tarif par intervention, impôts.
+function chargesSettings(staff) {
+  const s = state.settings, fixed = s.fixed_salaries || {};
+  const ro = !isFinance();
+  const num = (name, value, step = 1000, extra = {}) => el("input", { type: "number", name, min: 0, step, value, disabled: ro, ...extra });
+  const f = el("form", { class: "card form" }, el("h3", {}, t("settings_title")),
+    el("h4", {}, t("fixed_costs_month")), el("div", { class: "grid" },
+      el("label", {}, t("electricity") + " (IDR / " + t("per_month") + ")", num("elec", +s.electricity_idr || 0)),
+      el("label", {}, t("internet") + " (IDR / " + t("per_month") + ")", num("internet", +s.internet_idr || 0)),
+      el("label", {}, t("invest_eur"), num("invest", +(s.investment?.amount) || 0, 100))),
+    el("h4", {}, t("fixed_salary_title")), el("div", { class: "grid" },
+      ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_job")})`, num("fx_" + x.id, fixed[x.id] ?? "", 10000)))),
+    el("h4", {}, t("taxes")), el("div", { class: "grid" },
+      el("label", {}, t("tax_rate"), num("tax", +s.tax_rate_pct || 0, "0.1", { max: 100 }))));
+  const msg = el("p", { class: "msg ok" });
+  f.append(msg, ro ? el("p", { class: "muted small" }, t("admin_only")) : el("button", { class: "primary", type: "submit" }, t("save")));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const val = {};
+    for (const x of staff) { const v = f["fx_" + x.id].value; if (v !== "") val[x.id] = +v; }
+    const { error } = await sb.from("settings").upsert([
+      { key: "electricity_idr", value: +f.elec.value || 0 }, { key: "internet_idr", value: +f.internet.value || 0 },
+      { key: "investment", value: { amount: +f.invest.value || 0, currency: "EUR" } },
+      { key: "fixed_salaries", value: { ...fixed, ...val } }, { key: "tax_rate_pct", value: +f.tax.value || 0 }]);
+    msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
+    if (!error) setTimeout(loadAll, 400);
+  });
+  return f;
+}
+
+// =====================================================================
+// Dépenses (gérées par l'admin)
+// =====================================================================
+function viewPurchases() {
+  const wrap = el("section", { class: "tab" });
+  wrap.append(el("div", { class: "toolbar" }, el("h2", {}, t("purchases_title")), el("span", { class: "spacer" }),
+    isAdmin() ? el("button", { class: "primary", onclick: () => openPurchase(null) }, t("add_purchase")) : null));
+  const tb = el("tbody");
+  let done = 0, todo = 0, doneE = 0, todoE = 0;
+  const byYear = {};
+  const eurOf = (p) => (p.cost_idr ? +p.cost_idr / (+p.fx_eur_idr || state.fallbackRate) : 0);
+  for (const p of state.purchases) {
+    const ok = p.status === "Confirmé";
+    if (ok) {
+      done += +p.cost_idr || 0; doneE += eurOf(p);
+      const yy = p.bought_on ? p.bought_on.slice(0, 4) : "–";
+      byYear[yy] = byYear[yy] || { idr: 0, eur: 0, n: 0 }; byYear[yy].idr += +p.cost_idr || 0; byYear[yy].eur += eurOf(p); byYear[yy].n++;
+    } else { todo += +p.cost_idr || 0; todoE += eurOf(p); }
+    const href = safeUrl(p.url);
+    tb.append(el("tr", { class: ok ? "" : "todo", onclick: isAdmin() ? () => openPurchase(p) : null },
+      el("td", {}, p.bought_on ? fmtDate(p.bought_on, { day: "numeric", month: "short", year: "numeric" }) : "–"),
+      el("td", {}, p.category), el("td", { class: "wrap" }, p.label, p.notes ? el("div", { class: "muted small" }, p.notes) : null),
+      el("td", {}, fmtIDR(+p.cost_idr)), el("td", {}, p.cost_idr ? fmtEUR(eurOf(p)) : "–"),
+      el("td", {}, el("span", { class: "badge" + (ok ? "" : " warn") }, ok ? t("done_p") : t("todo"))),
+      el("td", {}, href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, t("open_link") + " ↗") : "")));
+  }
+  wrap.append(el("div", { class: "kpis" }, kpi(t("total_confirmed"), fmtIDR(done), fmtEUR(doneE)), kpi(t("total_todo"), fmtIDR(todo), fmtEUR(todoE))));
+  const years = Object.keys(byYear).sort().reverse();
+  if (years.length) wrap.append(el("h3", {}, t("confirmed_by_year")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+    el("thead", {}, el("tr", {}, ...[t("year"), t("count"), "IDR", "EUR"].map((h) => el("th", {}, h)))),
+    el("tbody", {}, ...years.map((yy) => el("tr", {}, el("td", {}, yy), el("td", {}, byYear[yy].n), el("td", {}, fmtIDR(byYear[yy].idr)), el("td", {}, el("b", {}, fmtEUR(byYear[yy].eur)))))))));
+  if (!isAdmin()) wrap.append(el("p", { class: "muted small" }, t("admin_only")));
+  wrap.append(el("h3", {}, t("all_expenses")), el("div", { class: "table-wrap" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
+    el("thead", {}, el("tr", {}, ...[t("date"), t("category"), t("label"), t("cost"), t("cost_eur"), t("status"), t("link")].map((h) => el("th", {}, h)))), tb)));
+  return wrap;
+}
+function openPurchase(p) {
+  if (!isAdmin()) return;
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const cats = t("cats");
+    const f = el("form", { class: "form" }, el("h3", {}, p ? p.label : t("add_purchase")), el("div", { class: "grid" },
+      el("label", {}, t("date"), el("input", { type: "date", name: "bought_on", value: p?.bought_on || todayStr })),
+      el("label", {}, t("category"), el("input", { name: "category", list: "cats", required: true, value: p?.category || "", maxlength: 40 })),
+      el("label", {}, t("label"), el("input", { name: "label", required: true, value: p?.label || "", maxlength: 200 })),
+      el("label", {}, t("cost"), el("input", { type: "number", name: "cost_idr", min: 0, step: 1, value: p?.cost_idr ?? "" })),
+      el("label", {}, t("cost_eur"), el("input", { type: "number", name: "cost_eur", min: 0, step: "0.01",
+        value: p?.cost_idr && p?.fx_eur_idr ? (+p.cost_idr / +p.fx_eur_idr).toFixed(2) : "" })),
+      el("label", {}, t("fx"), el("input", { type: "number", name: "fx_eur_idr", min: 0, step: "0.0001", value: p?.fx_eur_idr ?? "" })),
+      el("label", {}, t("status"), el("select", { name: "status" },
+        el("option", { value: "À faire", selected: p?.status !== "Confirmé" }, t("todo")),
+        el("option", { value: "Confirmé", selected: p?.status === "Confirmé" }, t("done_p")))),
+      el("label", {}, t("link"), el("input", { type: "url", name: "url", value: p?.url || "", placeholder: "https://" }))),
+      el("datalist", { id: "cats" }, ...cats.map((c) => el("option", { value: c }))),
+      el("label", {}, t("notes"), el("textarea", { name: "notes", rows: 3, maxlength: 2000 }, p?.notes || "")));
+    const loadRate = async () => { try { f.fx_eur_idr.value = await fetchRate(f.bought_on.value || todayStr); } catch { f.fx_eur_idr.value = state.fallbackRate; } };
+    const toEur = () => { const fx = +f.fx_eur_idr.value; f.cost_eur.value = f.cost_idr.value && fx ? (+f.cost_idr.value / fx).toFixed(2) : ""; };
+    const toIdr = () => { const fx = +f.fx_eur_idr.value; f.cost_idr.value = f.cost_eur.value && fx ? Math.round(+f.cost_eur.value * fx) : ""; };
+    f.cost_idr.addEventListener("input", toEur);
+    f.cost_eur.addEventListener("input", toIdr);
+    f.fx_eur_idr.addEventListener("input", toEur);
+    f.bought_on.addEventListener("change", async () => { await loadRate(); toEur(); });
+    if (!p?.fx_eur_idr) loadRate().then(toEur);
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("div", { class: "row" },
+      p ? el("button", { type: "button", class: "danger", onclick: async () => {
+        if (!confirm(t("confirm_delete"))) return;
+        await sb.from("purchases").delete().eq("id", p.id); closePanel(); loadAll();
+      } }, t("delete")) : null, el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")),
+      el("button", { type: "submit", class: "primary" }, t("save"))));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      const url = (fd.get("url") || "").trim();
+      const row = { bought_on: fd.get("bought_on") || null, category: fd.get("category").trim(), label: fd.get("label").trim(),
+        cost_idr: fd.get("cost_idr") === "" ? null : +fd.get("cost_idr"), status: fd.get("status"),
+        fx_eur_idr: fd.get("fx_eur_idr") === "" ? null : +fd.get("fx_eur_idr"),
+        url: safeUrl(url) || null, notes: fd.get("notes") || null };
+      const { error } = p ? await sb.from("purchases").update(row).eq("id", p.id) : await sb.from("purchases").insert(row);
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    });
+    body.append(f);
+  });
+}
+
+// =====================================================================
+// Achats quotidiens (ménage + admin)
+// =====================================================================
+function viewDaily() {
+  const wrap = el("section", { class: "tab" });
+  const m = state.dailyMonth || (state.dailyMonth = todayStr.slice(0, 7));
+  const [yy, mm] = m.split("-").map(Number);
+  const shift = (d) => { const x = new Date(yy, mm - 1 + d, 1); state.dailyMonth = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; renderAll(); };
+  const canWrite = isAdmin() || isMenage();
+  const mine = (d) => isAdmin() || (isMenage() && d.created_by === state.profile.id);
+  wrap.append(shoppingCard());
+  if (!isFinance() && !isMenage()) return wrap; // gestionnaire : pas de montants
+  wrap.append(el("div", { class: "toolbar" },
+    el("button", { onclick: () => shift(-1), "aria-label": "‹" }, "‹"),
+    el("h2", {}, new Date(yy, mm - 1, 1).toLocaleDateString(loc(), { month: "long", year: "numeric" })),
+    el("button", { onclick: () => shift(1), "aria-label": "›" }, "›")));
+  const list = state.daily.filter((d) => d.bought_on.startsWith(m));
+  const total = list.reduce((a, d) => a + (+d.cost_idr || 0), 0);
+  wrap.append(el("div", { class: "kpis" }, kpi(t("daily_total"), fmtIDR(total), `${list.length} ${t("items")}`)));
+  if (canWrite) wrap.append(dailyForm(null));
+  else wrap.append(el("p", { class: "muted small" }, t("daily_ro")));
+  const box = el("div", { class: "stay-list" });
+  if (!list.length) box.append(el("p", { class: "muted" }, t("daily_empty")));
+  for (const d of list) box.append(el("div", { class: "stay static" },
+    el("span", { class: "bar", style: "background:var(--accent)" }),
+    el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.notes ? ` · ${d.notes}` : "")),
+    el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)),
+      mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null)));
+  wrap.append(box);
+  return wrap;
+}
+// ---------- Liste de courses (tout le monde) ----------
+const fmtStamp = (ts) => new Date(ts).toLocaleString(loc(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function shoppingCard() {
+  const card = el("div", { class: "card shop" });
+  const open = state.shopping.filter((x) => !x.done_at).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const done = state.shopping.filter((x) => x.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 15);
+  const seeCost = isFinance() || isMenage();
+  card.append(el("h3", {}, "🛒 " + t("shop_title") + (open.length ? ` (${open.length})` : "")));
+  const f = el("form", { class: "shop-add" },
+    el("input", { name: "label", required: true, maxlength: 200, placeholder: t("shop_placeholder"), list: "daily-list-shop", "aria-label": t("shop_item") }),
+    el("input", { name: "note", maxlength: 500, placeholder: t("shop_note_ph"), "aria-label": t("daily_note") }),
+    el("button", { class: "primary", type: "submit" }, t("shop_add")),
+    el("datalist", { id: "daily-list-shop" }, ...t("daily_quick").map((q) => el("option", { value: q }))));
+  const msg = el("p", { class: "msg" });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { error } = await sb.from("shopping_list").insert({ label: f.label.value.trim(), note: f.note.value.trim() || null });
+    if (error) return (msg.textContent = t("refused", { e: error.message }));
+    f.reset(); f.label.focus(); loadAll();
+  });
+  card.append(f, msg);
+  if (!open.length) card.append(el("p", { class: "muted small" }, t("shop_empty")));
+  for (const x of open) card.append(el("div", { class: "shop-row" },
+    el("div", { class: "grow" }, el("div", { class: "who" }, x.label), x.note ? el("div", { class: "small" }, x.note) : null,
+      el("div", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
+    el("button", { class: "btn ok", onclick: () => openShopValidate(x) }, "✓ " + t("shop_bought")),
+    el("button", { class: "link", title: t("edit"), "aria-label": t("edit"), onclick: () => openShopEdit(x) }, "✎")));
+  if (done.length) {
+    const d = el("details", {}, el("summary", {}, `${t("shop_done_title")} (${done.length})`));
+    for (const x of done) d.append(el("div", { class: "shop-row done" },
+      el("div", { class: "grow" }, el("div", { class: "who" }, "✓ " + x.label), x.note ? el("div", { class: "small" }, x.note) : null,
+        el("div", { class: "muted small" }, t("shop_done_by", { n: x.done_by_name || "?", d: fmtStamp(x.done_at) }),
+          " · ", t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
+      seeCost && x.cost_idr != null ? el("b", {}, fmtIDR(+x.cost_idr)) : null));
+    card.append(d);
+  }
+  return card;
+}
+function openShopValidate(x) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const f = el("form", { class: "form" }, el("h3", {}, "✓ " + x.label),
+      el("p", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) })),
+      el("label", {}, t("price_idr"), el("input", { type: "number", name: "cost", min: 0, step: 500, required: true, inputmode: "numeric" })),
+      el("label", {}, t("shop_desc"), el("textarea", { name: "note", rows: 3, maxlength: 500 }, x.note || "")),
+      el("p", { class: "muted small" }, t("shop_validate_hint")));
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("div", { class: "row" }, el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")),
+      el("button", { type: "submit", class: "primary" }, "✓ " + t("shop_bought"))));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await sb.rpc("validate_shopping_item", { p_id: x.id, p_cost: +f.cost.value, p_note: f.note.value.trim() || null });
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    });
+    body.append(f);
+  });
+}
+function openShopEdit(x) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const f = el("form", { class: "form" }, el("h3", {}, t("edit")),
+      el("label", {}, t("shop_item"), el("input", { name: "label", required: true, maxlength: 200, value: x.label })),
+      el("label", {}, t("daily_note"), el("input", { name: "note", maxlength: 500, value: x.note || "" })));
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("div", { class: "row" },
+      el("button", { type: "button", class: "danger", onclick: async () => {
+        if (!confirm(t("confirm_delete"))) return;
+        const { error } = await sb.from("shopping_list").delete().eq("id", x.id);
+        if (error) return (msg.textContent = t("refused", { e: error.message }));
+        closePanel(); loadAll();
+      } }, t("delete")), el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")),
+      el("button", { type: "submit", class: "primary" }, t("save"))));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await sb.from("shopping_list").update({ label: f.label.value.trim(), note: f.note.value.trim() || null }).eq("id", x.id);
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    });
+    body.append(f);
+  });
+}
+function dailyForm(d) {
+  const quick = t("daily_quick");
+  const f = el("form", { class: "card form" }, el("h3", {}, d ? t("edit") : t("daily_add")),
+    el("div", { class: "quick" }, ...quick.map((q) => el("button", { type: "button", class: "chip", onclick: () => { f.label.value = q; f.cost_idr.focus(); } }, q))),
+    el("div", { class: "grid" },
+      el("label", {}, t("date"), el("input", { type: "date", name: "bought_on", value: d?.bought_on || todayStr, required: true })),
+      el("label", {}, t("daily_item"), el("input", { name: "label", required: true, maxlength: 200, value: d?.label || "", list: "daily-list" })),
+      el("label", {}, t("price_idr"), el("input", { type: "number", name: "cost_idr", min: 0, step: 500, required: true, value: d?.cost_idr ?? "", inputmode: "numeric" })),
+      el("label", {}, t("daily_note"), el("input", { name: "notes", maxlength: 1000, value: d?.notes || "" }))),
+    el("datalist", { id: "daily-list" }, ...quick.map((q) => el("option", { value: q }))));
+  const msg = el("p", { class: "msg" });
+  f.append(msg, el("div", { class: "row" },
+    d ? el("button", { type: "button", class: "danger", onclick: async () => {
+      if (!confirm(t("confirm_delete"))) return;
+      const { error } = await sb.from("daily_purchases").delete().eq("id", d.id);
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    } }, t("delete")) : null, el("span", { class: "spacer" }),
+    d ? el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")) : null,
+    el("button", { type: "submit", class: "primary" }, t("save"))));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const row = { bought_on: f.bought_on.value, label: f.label.value.trim(), cost_idr: +f.cost_idr.value, notes: f.notes.value.trim() || null };
+    const { error } = d ? await sb.from("daily_purchases").update(row).eq("id", d.id) : await sb.from("daily_purchases").insert(row);
+    msg.classList.toggle("ok", !error);
+    msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
+    if (error) return;
+    if (d) closePanel(); else f.reset(), (f.bought_on.value = todayStr);
+    state.dailyMonth = row.bought_on.slice(0, 7);
+    loadAll();
+  });
+  return f;
+}
+
+// =====================================================================
+// Statistiques
+// =====================================================================
+function viewStats() {
+  const y = state.year;
+  const wrap = el("section", { class: "tab" });
+  wrap.append(el("div", { class: "toolbar" },
+    el("button", { onclick: () => { state.year--; renderAll(); } }, "‹"), el("h2", {}, t("stats_title", { y })),
+    el("button", { onclick: () => { state.year++; renderAll(); } }, "›")));
+  const st = platformStats(state.reservations, state.finances, y);
+  const { rows } = computeYear(y);
+  const totalRev = rows.reduce((a, r) => a + r.totalIdr, 0);
+  const allRatings = Object.values(st).flatMap((s) => s.ratings);
+  const occ = occupancy(state.items, y);
+  wrap.append(el("div", { class: "kpis" },
+    kpi(t("occupancy"), fmtPct(occ.year.pct), `${occ.year.nights} ${t("nights")}`),
+    kpi(t("stays"), Object.values(st).reduce((a, s) => a + s.stays, 0), ""),
+    kpi(t("nights_total"), occ.year.nights, t("nights_hint")),
+    kpi(t("avg_rating"), allRatings.length ? stars(allRatings.reduce((a, b) => a + b, 0) / allRatings.length) : "–", allRatings.length ? `${allRatings.length}` : "")));
+  const tb = el("tbody");
+  for (const p of PLATFORMS) {
+    const s = st[p];
+    const rev = rows.reduce((a, r) => a + r.by[p], 0);
+    // Toutes les plateformes sont affichées, Direct compris, même sans séjour.
+    tb.append(el("tr", {}, el("td", {}, platformChip(p, false)), el("td", {}, s.stays), el("td", {}, s.nights),
+      el("td", {}, s.stays ? (s.nights / s.stays).toLocaleString(loc(), { maximumFractionDigits: 1 }) + " " + t("nights") : "–"),
+      el("td", {}, s.nightsWithRevenue ? fmtIDR(s.revenue / s.nightsWithRevenue) : "–"),
+      el("td", {}, totalRev ? fmtPct(rev / totalRev) : "–"),
+      el("td", {}, s.ratings.length ? stars(s.ratings.reduce((a, b) => a + b, 0) / s.ratings.length) : "–")));
+  }
+  wrap.append(el("h3", {}, t("by_platform")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+    el("thead", {}, el("tr", {}, ...[t("platform"), t("stays"), t("nights"), t("avg_stay"), t("adr"), t("share"), t("avg_rating")].map((h) => el("th", {}, h)))), tb)));
+  // Occupation par mois (barres)
+  wrap.append(el("h3", {}, t("occ_by_month")));
+  const bars = el("div", { class: "bars" });
+  occ.months.forEach((m, i) => bars.append(el("div", { class: "barcol", title: fmtPct(m.pct) },
+    el("div", { class: "barval" }, Math.round(m.pct * 100) + "%"),
+    el("div", { class: "barfill", style: `height:${Math.max(2, m.pct * 100)}%` }),
+    el("div", { class: "barlab" }, monthName(y, i).slice(0, 3)))));
+  wrap.append(bars);
+  // Statistiques envoyées par les plateformes (e-mails de performance)
+  wrap.append(el("h3", {}, t("platform_reports")));
+  const reps = state.platformReports || [];
+  if (!reps.length) wrap.append(el("p", { class: "muted small" }, t("stats_note")));
+  for (const p of PLATFORMS) {
+    const mine = reps.filter((r) => r.platform === p);
+    if (!mine.length) continue;
+    const metrics = [...new Set(mine.map((r) => r.metric))];
+    const fmtVal = (r) => r == null || r.value == null ? "–" : r.unit === "IDR" ? fmtIDR(+r.value)
+      : (+r.value).toLocaleString(loc(), { maximumFractionDigits: 2 }) + (r.unit ? " " + r.unit : "");
+    const tb = el("tbody");
+    for (const m of metrics) {
+      const hist = mine.filter((r) => r.metric === m).sort((a, b) => b.period_end.localeCompare(a.period_end));
+      const [cur, prev] = hist;
+      const trend = prev && cur.value != null && prev.value != null ? (+cur.value > +prev.value ? "▲" : +cur.value < +prev.value ? "▼" : "=") : "";
+      tb.append(el("tr", {}, el("td", { class: "wrap" }, m), el("td", {}, el("b", {}, fmtVal(cur)), " ", el("span", { class: trend === "▲" ? "up" : trend === "▼" ? "down" : "muted" }, trend)),
+        el("td", {}, fmtVal(prev)), el("td", { class: "muted small" }, `${fmtDate(cur.period_start, { day: "numeric", month: "short" })} → ${fmtDate(cur.period_end, { day: "numeric", month: "short", year: "numeric" })}`)));
+    }
+    wrap.append(el("div", { class: "card" }, platformChip(p, false), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+      el("thead", {}, el("tr", {}, ...[t("metric"), t("latest"), t("previous"), t("period")].map((h) => el("th", {}, h)))), tb))));
+  }
+  wrap.append(gmbSection(y));
+  return wrap;
+}
+
+// ---------- Google Maps (fiche d'établissement) ----------
+const GMB = ["profile_views", "searches", "directions", "website_clicks", "calls", "chat_clicks", "interactions"];
+function gmbSection(y) {
+  const box = el("div", { class: "card" });
+  box.append(el("div", { class: "toolbar" }, el("h3", {}, "📍 " + t("gmb_title")), el("span", { class: "spacer" }),
+    el("a", { class: "chip", href: "https://business.google.com/", target: "_blank", rel: "noopener noreferrer" }, t("gmb_open") + " ↗"),
+    isAdmin() ? el("button", { class: "ghost", onclick: () => openGmb(null) }, t("gmb_add")) : null));
+  const rows = state.gmb.filter((g) => g.month.startsWith(String(y))).sort((a, b) => a.month.localeCompare(b.month));
+  const revs = state.gmbReviews;
+  const avg = revs.filter((r) => r.rating != null);
+  const sum = (k) => rows.reduce((a, r) => a + (+r[k] || 0), 0);
+  box.append(el("div", { class: "kpis" },
+    kpi(t("gmb_rating"), avg.length ? stars(avg.reduce((a, r) => a + +r.rating, 0) / avg.length) : "–", `${revs.length} ${t("gmb_reviews_n")}`),
+    kpi(t("gmb_profile_views"), sum("profile_views"), String(y)),
+    kpi(t("gmb_website_clicks"), sum("website_clicks"), String(y)),
+    kpi(t("gmb_calls"), sum("calls"), String(y))));
+  if (!rows.length) box.append(el("p", { class: "muted small" }, t("gmb_empty")));
+  else box.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
+    el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...GMB.map((k) => el("th", {}, t("gmb_" + k))))),
+    el("tbody", {}, ...rows.map((r) => el("tr", { onclick: isAdmin() ? () => openGmb(r) : null },
+      el("td", {}, monthName(y, parse(r.month).getMonth())), ...GMB.map((k) => el("td", {}, r[k] ?? "–"))))),
+    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...GMB.map((k) => el("td", {}, sum(k))))))));
+  if (revs.length) {
+    box.append(el("h4", {}, t("gmb_reviews")));
+    for (const r of revs.slice(0, 10)) box.append(el("div", { class: "bubble" },
+      el("div", { class: "muted small" }, [r.author, r.review_date ? fmtDate(r.review_date, { day: "numeric", month: "short", year: "numeric" }) : "", stars(r.rating)].filter(Boolean).join(" · ")),
+      r.body ? el("div", {}, r.body) : null));
+  }
+  box.append(el("p", { class: "muted small" }, t("gmb_note")));
+  return box;
+}
+function openGmb(g) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren();
+    const f = el("form", { class: "form" }, el("h3", {}, t("gmb_title")), el("div", { class: "grid" },
+      el("label", {}, t("month"), el("input", { type: "month", name: "month", required: true, value: g ? g.month.slice(0, 7) : todayStr.slice(0, 7), readonly: !!g })),
+      ...GMB.map((k) => el("label", {}, t("gmb_" + k), el("input", { type: "number", min: 0, step: 1, name: k, value: g?.[k] ?? "" })))));
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("div", { class: "row" }, el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost", onclick: closePanel }, t("close")),
+      el("button", { type: "submit", class: "primary" }, t("save"))));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const row = { month: f.month.value + "-01", source: "manuel", updated_at: new Date().toISOString() };
+      for (const k of GMB) row[k] = f[k].value === "" ? null : +f[k].value;
+      const { error } = await sb.from("gmb_stats").upsert(row);
+      if (error) return (msg.textContent = t("refused", { e: error.message }));
+      closePanel(); loadAll();
+    });
+    body.append(f);
+  });
+}
+
+// =====================================================================
+// Équipe
+// =====================================================================
+function viewTeam() {
+  const wrap = el("section", { class: "tab" });
+  wrap.append(el("h2", {}, t("team_title")), el("p", { class: "muted small" }, t("team_hint")));
+  const tb = el("tbody");
+  const tableWrap = el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+    el("thead", {}, el("tr", {}, ...[t("name"), t("email"), t("role")].map((h) => el("th", {}, h)))), tb));
+  sb.from("profiles").select("*").order("created_at").then(({ data }) => {
+    state.profiles = data ?? [];
+    for (const p of state.profiles) {
+      const name = el("input", { value: p.full_name || "", placeholder: t("name") });
+      name.addEventListener("change", () => sb.from("profiles").update({ full_name: name.value.trim() || null }).eq("id", p.id));
+      const sel = el("select", { disabled: p.id === state.profile.id },
+        ...["admin", "associe", "gestionnaire", "menage", "en_attente"].map((r) => el("option", { value: r, selected: r === p.role }, t("r_" + r))));
+      sel.addEventListener("change", async () => {
+        const { error } = await sb.from("profiles").update({ role: sel.value }).eq("id", p.id);
+        if (error) alert(t("refused", { e: error.message }));
+      });
+      tb.append(el("tr", {}, el("td", {}, name), el("td", {}, p.email || ""), el("td", {}, sel)));
+    }
+    renderStaff();
+  });
+  wrap.append(tableWrap);
+  // Personnel de ménage
+  const staffBox = el("div");
+  wrap.append(el("h3", {}, t("housekeepers")), staffBox);
+  function renderStaff() {
+    staffBox.replaceChildren();
+    for (const s of state.staff) staffBox.append(staffForm(s));
+    staffBox.append(el("button", { class: "ghost", onclick: async () => {
+      await sb.from("staff").insert({ name: "?" }); loadAll();
+    } }, t("add_staff")));
+  }
+  return wrap;
+}
+function staffForm(s) {
+  const f = el("form", { class: "card form" }, el("div", { class: "grid" },
+    el("label", {}, t("name"), el("input", { name: "name", value: s.name, required: true, maxlength: 60 })),
+    el("label", {}, t("phone"), el("input", { name: "phone", value: s.phone || "", inputmode: "numeric", maxlength: 20 })),
+    el("label", {}, t("email"), el("input", { type: "email", name: "email", value: s.email || "" })),
+    el("label", {}, t("account"), el("select", { name: "profile_id" }, el("option", { value: "" }, t("no_account")),
+      ...state.profiles.map((p) => el("option", { value: p.id, selected: p.id === s.profile_id }, p.full_name || p.email)))),
+    el("label", { class: "inline" }, el("input", { type: "checkbox", name: "active", checked: s.active }), t("active"))));
+  const msg = el("span", { class: "msg ok" });
+  f.append(el("div", { class: "row" }, el("button", { class: "primary", type: "submit" }, t("save")), msg));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { error } = await sb.from("staff").update({ name: f.name.value.trim(), phone: f.phone.value.replace(/\D/g, "").replace(/^0/, "62") || null,
+      email: f.email.value.trim() || null, profile_id: f.profile_id.value || null, active: f.active.checked }).eq("id", s.id);
+    msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
+    if (!error) setTimeout(loadAll, 500);
+  });
+  return f;
+}
+
+boot();
