@@ -327,3 +327,6 @@ Object.assign(window.I18N.id, {
 Object.assign(window.I18N.fr, { shop_to_buy: "À acheter", shop_to_buy_hint: "Clique quand c'est acheté pour saisir le prix" });
 Object.assign(window.I18N.en, { shop_to_buy: "To buy", shop_to_buy_hint: "Click once bought to enter the price" });
 Object.assign(window.I18N.id, { shop_to_buy: "Perlu dibeli", shop_to_buy_hint: "Klik setelah dibeli untuk mengisi harga" });
+Object.assign(window.I18N.fr, { paid_by: "Payé par", paid_by_n: "payé par {n}" });
+Object.assign(window.I18N.en, { paid_by: "Paid by", paid_by_n: "paid by {n}" });
+Object.assign(window.I18N.id, { paid_by: "Dibayar oleh", paid_by_n: "dibayar oleh {n}" });

@@ -188,9 +188,10 @@ async function loadAll() {
     isMember() ? sb.from("guest_messages").select("*").order("sent_at") : Promise.resolve({ data: [] }),
     isFinance() || isMenage() ? sb.from("daily_purchases").select("*").order("bought_on", { ascending: false }) : Promise.resolve({ data: [] }),
     sb.from("shopping_list").select("*").order("created_at", { ascending: false }).limit(300),
+    sb.rpc("payer_names"),
   ];
-  const [r, st, wr, ev, gm, dp, sh] = await Promise.all(q);
-  state.daily = dp?.data ?? []; state.shopping = sh?.data ?? [];
+  const [r, st, wr, ev, gm, dp, sh, pn] = await Promise.all(q);
+  state.daily = dp?.data ?? []; state.shopping = sh?.data ?? []; state.payers = pn?.data ?? [];
   state.reservations = r.data ?? []; state.staff = st.data ?? []; state.reports = wr.data ?? [];
   state.events = ev?.data ?? []; state.messages = gm?.data ?? [];
   state.myStaffId = state.staff.find((s) => s.profile_id === state.profile.id)?.id ?? null;
@@ -1008,7 +1009,7 @@ function viewDaily() {
   if (!list.length) box.append(el("p", { class: "muted" }, t("daily_empty")));
   for (const d of list) box.append(el("div", { class: "stay static" },
     el("span", { class: "bar", style: "background:var(--accent)" }),
-    el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.notes ? ` · ${d.notes}` : "")),
+    el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.paid_by ? ` · ${t("paid_by_n", { n: d.paid_by })}` : "", d.notes ? ` · ${d.notes}` : "")),
     el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)),
       mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null)));
   wrap.append(box);
@@ -1047,11 +1048,22 @@ function shoppingCard() {
       el("div", { class: "grow" }, el("div", { class: "who" }, "✓ " + x.label), x.note ? el("div", { class: "small" }, x.note) : null,
         el("div", { class: "muted small" }, t("shop_done_by", { n: x.done_by_name || "?", d: fmtStamp(x.done_at) }),
           " · ", t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
+      x.paid_by ? el("span", { class: "muted small" }, t("paid_by_n", { n: x.paid_by })) : null,
       seeCost && x.cost_idr != null ? el("b", {}, fmtIDR(+x.cost_idr)) : null,
       el("span", { class: "btn ok static" }, "✓ " + t("shop_bought"))));
     card.append(d);
   }
   return card;
+}
+// Qui a payé : le ménage ou un administrateur. Par défaut, la personne connectée si elle est dans la liste.
+function payerSelect(current) {
+  const names = state.payers || [];
+  const me = state.staff.find((s) => s.id === state.myStaffId)?.name;
+  const def = current || (names.some((n) => n.name === me) ? me : isAdmin() ? names.find((n) => n.kind === "admin")?.name : "") || "";
+  return el("select", { name: "paid_by", required: true },
+    el("option", { value: "" }, "—"),
+    ...names.map((n) => el("option", { value: n.name, selected: n.name === def }, (n.kind === "admin" ? "👤 " : "🧹 ") + n.name)),
+    current && !names.some((n) => n.name === current) ? el("option", { value: current, selected: true }, current) : null);
 }
 function openShopValidate(x) {
   openPanel(() => {
@@ -1059,6 +1071,7 @@ function openShopValidate(x) {
     const f = el("form", { class: "form" }, el("h3", {}, "✓ " + x.label),
       el("p", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) })),
       el("label", {}, t("price_idr"), el("input", { type: "number", name: "cost", min: 0, step: 500, required: true, inputmode: "numeric" })),
+      el("label", {}, t("paid_by"), payerSelect(null)),
       el("label", {}, t("shop_desc"), el("textarea", { name: "note", rows: 3, maxlength: 500 }, x.note || "")),
       el("p", { class: "muted small" }, t("shop_validate_hint")));
     const msg = el("p", { class: "msg" });
@@ -1067,7 +1080,7 @@ function openShopValidate(x) {
       el("button", { type: "submit", class: "primary" }, "✓ " + t("shop_bought"))));
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const { error } = await sb.rpc("validate_shopping_item", { p_id: x.id, p_cost: +f.cost.value, p_note: f.note.value.trim() || null });
+      const { error } = await sb.rpc("validate_shopping_item", { p_id: x.id, p_cost: +f.cost.value, p_note: f.note.value.trim() || null, p_paid_by: f.paid_by.value || null });
       if (error) return (msg.textContent = t("refused", { e: error.message }));
       closePanel(); loadAll();
     });
@@ -1107,6 +1120,7 @@ function dailyForm(d) {
       el("label", {}, t("date"), el("input", { type: "date", name: "bought_on", value: d?.bought_on || todayStr, required: true })),
       el("label", {}, t("daily_item"), el("input", { name: "label", required: true, maxlength: 200, value: d?.label || "", list: "daily-list" })),
       el("label", {}, t("price_idr"), el("input", { type: "number", name: "cost_idr", min: 0, step: 500, required: true, value: d?.cost_idr ?? "", inputmode: "numeric" })),
+      el("label", {}, t("paid_by"), payerSelect(d?.paid_by)),
       el("label", {}, t("daily_note"), el("input", { name: "notes", maxlength: 1000, value: d?.notes || "" }))),
     el("datalist", { id: "daily-list" }, ...quick.map((q) => el("option", { value: q }))));
   const msg = el("p", { class: "msg" });
@@ -1121,7 +1135,7 @@ function dailyForm(d) {
     el("button", { type: "submit", class: "primary" }, t("save"))));
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const row = { bought_on: f.bought_on.value, label: f.label.value.trim(), cost_idr: +f.cost_idr.value, notes: f.notes.value.trim() || null };
+    const row = { bought_on: f.bought_on.value, label: f.label.value.trim(), cost_idr: +f.cost_idr.value, notes: f.notes.value.trim() || null, paid_by: f.paid_by.value || null };
     const { error } = d ? await sb.from("daily_purchases").update(row).eq("id", d.id) : await sb.from("daily_purchases").insert(row);
     msg.classList.toggle("ok", !error);
     msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
