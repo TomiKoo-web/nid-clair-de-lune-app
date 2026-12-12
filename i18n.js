@@ -336,3 +336,23 @@ Object.assign(window.I18N.id, { rest_to_pay: "Sisa bayar untuk {n}", this_month:
 Object.assign(window.I18N.fr, { rev_this_month: "Revenu du mois en cours" });
 Object.assign(window.I18N.en, { rev_this_month: "Revenue this month" });
 Object.assign(window.I18N.id, { rev_this_month: "Pendapatan bulan ini" });
+Object.assign(window.I18N.fr, { other_item: "Autre", shop_pick: "Coche au moins un article ou tape-en un.", shop_tick_hint: "Coche un ou plusieurs articles, ou tape le tien, puis « Ajouter ».",
+  shop_buy_selected: "Acheter la sélection ({n})", shop_group_hint: "Achetés ensemble ? Coche-les pour saisir un seul prix total.", shop_grouped: "achat groupé",
+  shop_group_total: "{n} articles achetés ensemble : un seul prix total.", price_total_idr: "Prix total (IDR)", daily_tick_hint: "Coche un ou plusieurs articles achetés ensemble, puis saisis le prix total." });
+Object.assign(window.I18N.en, { other_item: "Other", shop_pick: "Tick at least one item or type one.", shop_tick_hint: "Tick one or more items, or type your own, then « Add ».",
+  shop_buy_selected: "Buy selection ({n})", shop_group_hint: "Bought together? Tick them to enter one total price.", shop_grouped: "grouped purchase",
+  shop_group_total: "{n} items bought together: one total price.", price_total_idr: "Total price (IDR)", daily_tick_hint: "Tick one or more items bought together, then enter the total price." });
+Object.assign(window.I18N.id, { other_item: "Lainnya", shop_pick: "Centang minimal satu barang atau ketik.", shop_tick_hint: "Centang satu atau beberapa barang, atau ketik sendiri, lalu « Tambah ».",
+  shop_buy_selected: "Beli pilihan ({n})", shop_group_hint: "Dibeli bersamaan? Centang untuk satu harga total.", shop_grouped: "belanja gabungan",
+  shop_group_total: "{n} barang dibeli bersamaan: satu harga total.", price_total_idr: "Harga total (IDR)", daily_tick_hint: "Centang satu atau beberapa barang yang dibeli bersamaan, lalu isi harga total." });
+Object.assign(window.I18N.fr, { rev_this_month: "Revenu net du mois en cours" });
+Object.assign(window.I18N.en, { rev_this_month: "Net revenue this month" });
+Object.assign(window.I18N.id, { rev_this_month: "Pendapatan bersih bulan ini" });
+Object.assign(window.I18N.fr, { after_charges: "après charges" }); Object.assign(window.I18N.en, { after_charges: "after costs" }); Object.assign(window.I18N.id, { after_charges: "setelah biaya" });
+Object.assign(window.I18N.fr, { stats_all_title: "Statistiques depuis le début", stats_by_year: "Par année", stats_since_start: "Depuis le début", since_date: "depuis le {d}", occ_by_year: "Occupation par année", by_year: "Par année" });
+Object.assign(window.I18N.en, { stats_all_title: "Statistics since the start", stats_by_year: "By year", stats_since_start: "Since the start", since_date: "since {d}", occ_by_year: "Occupancy by year", by_year: "By year" });
+Object.assign(window.I18N.id, { stats_all_title: "Statistik sejak awal", stats_by_year: "Per tahun", stats_since_start: "Sejak awal", since_date: "sejak {d}", occ_by_year: "Okupansi per tahun", by_year: "Per tahun" });
+Object.assign(window.I18N.fr, { nights_hint_all: "nuits réservées au total", stays_title: "Séjours", today: "Aujourd'hui", arrives_today: "Arrivée aujourd'hui", leaves_today: "Départ aujourd'hui", in_progress: "En cours", nobody_today: "Personne aujourd'hui.", past_stays: "Passés" });
+Object.assign(window.I18N.en, { nights_hint_all: "nights booked in total", stays_title: "Stays", today: "Today", arrives_today: "Arriving today", leaves_today: "Leaving today", in_progress: "In progress", nobody_today: "Nobody today.", past_stays: "Past" });
+Object.assign(window.I18N.id, { nights_hint_all: "total malam dipesan", stays_title: "Tamu", today: "Hari ini", arrives_today: "Tiba hari ini", leaves_today: "Pergi hari ini", in_progress: "Sedang menginap", nobody_today: "Tidak ada tamu hari ini.", past_stays: "Sebelumnya" });
+Object.assign(window.I18N.fr, { upcoming: "À venir" }); Object.assign(window.I18N.en, { upcoming: "Upcoming" }); Object.assign(window.I18N.id, { upcoming: "Akan datang" });

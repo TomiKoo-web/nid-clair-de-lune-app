@@ -536,13 +536,30 @@ function stayRow(it, onclick) {
 function viewList() {
   const wrap = el("section", { class: "tab" });
   const cb = el("input", { type: "checkbox", checked: state.showPast, onchange: (e) => { state.showPast = e.target.checked; renderAll(); } });
-  wrap.append(el("div", { class: "toolbar" }, el("h2", {}, t("upcoming")), el("span", { class: "spacer" }),
+  wrap.append(el("div", { class: "toolbar" }, el("h2", {}, t("stays_title")), el("span", { class: "spacer" }),
     el("label", { class: "inline" }, cb, t("show_past"))));
-  const list = el("div", { class: "stay-list" });
-  const items = state.items.filter((i) => state.showPast || i.end >= todayStr);
-  if (!items.length) list.append(el("p", { class: "muted" }, t("no_stays")));
-  for (const it of items) list.append(stayRow(it, () => openStay(it)));
-  wrap.append(list);
+  // Aujourd'hui : séjour en cours, arrivée ou départ du jour. Puis à venir, puis passé.
+  const today = state.items.filter((i) => i.start <= todayStr && i.end >= todayStr);
+  const future = state.items.filter((i) => i.start > todayStr);
+  const past = state.items.filter((i) => i.end < todayStr).sort((a, b) => b.start.localeCompare(a.start));
+  const tag = (i) => i.start === todayStr ? t("arrives_today") : i.end === todayStr ? t("leaves_today") : t("in_progress");
+  const todayBox = el("section", { class: "today-box" },
+    el("h3", {}, t("today"), el("span", { class: "muted" }, " · " + fmtDate(todayStr, { weekday: "long", day: "numeric", month: "long" }))));
+  if (!today.length) todayBox.append(el("p", { class: "muted" }, t("nobody_today")));
+  for (const it of today) {
+    const row = stayRow(it, () => openStay(it));
+    row.classList.add("big-stay");
+    todayBox.append(el("div", { class: "today-item" }, el("span", { class: "today-tag" }, tag(it)), row));
+  }
+  wrap.append(todayBox);
+  const section = (title, arr, cls) => {
+    const list = el("div", { class: "stay-list " + cls });
+    if (!arr.length) list.append(el("p", { class: "muted" }, t("no_stays")));
+    for (const it of arr) list.append(stayRow(it, () => openStay(it)));
+    wrap.append(el("h3", { class: "list-sep" }, title, el("span", { class: "muted small" }, ` (${arr.length})`)), list);
+  };
+  section(t("upcoming"), future, "future");
+  if (state.showPast) section(t("past_stays"), past, "past");
   return wrap;
 }
 
@@ -707,7 +724,8 @@ function viewRevenue() {
   // Revenu du mois en cours (toujours le mois actuel, quelle que soit l'année affichée).
   const cm = (y === now.getFullYear() ? rows : computeYear(now.getFullYear()).rows)[now.getMonth()];
   wrap.append(el("div", { class: "kpis" },
-    kpi(t("rev_this_month"), fmtIDR(cm.totalIdr), `${monthName(now.getFullYear(), now.getMonth())} · ${fmtEUR(cm.eur)} · ${t("net")} ${fmtIDR(cm.netIdr)}`),
+    kpi(t("rev_this_month"), el("span", { class: "two" }, el("span", {}, fmtIDR(cm.netIdr)), el("span", {}, fmtEUR(cm.netEur))),
+      `${monthName(now.getFullYear(), now.getMonth())} · ${t("after_charges")}`),
     kpi(t("yield_gross"), invest ? fmtPct(yl.grossPct) : "–", invest ? sub(yl.gross, yl.grossAnnualPct) : t("no_invest")),
     kpi(t("yield_net"), invest ? fmtPct(yl.netPct) : "–", invest ? sub(yl.net, yl.netAnnualPct) : t("no_invest")),
     kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`)));
@@ -1088,6 +1106,11 @@ function viewDaily() {
   wrap.append(box);
   return wrap;
 }
+// Cases à cocher en pastilles (plusieurs articles d'un coup).
+const checkChips = (items, onchange) => el("div", { class: "quick" }, ...items.map((q) =>
+  el("label", { class: "chip check" }, el("input", { type: "checkbox", value: q, onchange }), q)));
+const checkedOf = (box) => [...box.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value);
+
 // ---------- Liste de courses (tout le monde) ----------
 const fmtStamp = (ts) => new Date(ts).toLocaleString(loc(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function shoppingCard() {
@@ -1096,24 +1119,40 @@ function shoppingCard() {
   const done = state.shopping.filter((x) => x.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 15);
   const seeCost = isFinance() || isMenage();
   card.append(el("h3", {}, "🛒 " + t("shop_title") + (open.length ? ` (${open.length})` : "")));
+  const chips = checkChips(t("daily_quick").filter((q) => q !== t("other_item")));
   const f = el("form", { class: "shop-add" },
-    el("input", { name: "label", required: true, maxlength: 200, placeholder: t("shop_placeholder"), list: "daily-list-shop", "aria-label": t("shop_item") }),
+    el("input", { name: "label", maxlength: 200, placeholder: t("shop_placeholder"), list: "daily-list-shop", "aria-label": t("shop_item") }),
     el("input", { name: "note", maxlength: 500, placeholder: t("shop_note_ph"), "aria-label": t("daily_note") }),
     el("button", { class: "primary", type: "submit" }, t("shop_add")),
     el("datalist", { id: "daily-list-shop" }, ...t("daily_quick").map((q) => el("option", { value: q }))));
   const msg = el("p", { class: "msg" });
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const { error } = await sb.from("shopping_list").insert({ label: f.label.value.trim(), note: f.note.value.trim() || null });
+    // Une ligne par case cochée, plus l'article tapé s'il y en a un.
+    const labels = [...checkedOf(chips), ...(f.label.value.trim() ? [f.label.value.trim()] : [])];
+    if (!labels.length) return (msg.textContent = t("shop_pick"));
+    const note = f.note.value.trim() || null;
+    const { error } = await sb.from("shopping_list").insert(labels.map((label) => ({ label, note })));
     if (error) return (msg.textContent = t("refused", { e: error.message }));
-    f.reset(); f.label.focus(); loadAll();
+    msg.textContent = ""; f.reset(); chips.querySelectorAll("input").forEach((c) => (c.checked = false)); loadAll();
   });
-  card.append(f, msg);
+  card.append(el("p", { class: "muted small" }, t("shop_tick_hint")), chips, f, msg);
   if (!open.length) card.append(el("p", { class: "muted small" }, t("shop_empty")));
+  // Plusieurs articles achetés ensemble : on les coche, puis un seul prix total.
+  const groupBtn = el("button", { class: "btn todo", disabled: true, onclick: () => {
+    const ids = [...card.querySelectorAll("input.pick:checked")].map((c) => +c.value);
+    openShopValidate(open.filter((x) => ids.includes(x.id)));
+  } }, "🛒 " + t("shop_buy_selected", { n: 0 }));
+  const refreshGroup = () => {
+    const n = card.querySelectorAll("input.pick:checked").length;
+    groupBtn.disabled = n < 2; groupBtn.textContent = "🛒 " + t("shop_buy_selected", { n });
+  };
+  if (open.length > 1) card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_group_hint")), el("span", { class: "spacer" }), groupBtn));
   for (const x of open) card.append(el("div", { class: "shop-row" },
+    open.length > 1 ? el("input", { type: "checkbox", class: "pick", value: x.id, "aria-label": x.label, onchange: refreshGroup }) : null,
     el("div", { class: "grow" }, el("div", { class: "who" }, x.label), x.note ? el("div", { class: "small" }, x.note) : null,
       el("div", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
-    el("button", { class: "btn todo", title: t("shop_to_buy_hint"), onclick: () => openShopValidate(x) }, "🛒 " + t("shop_to_buy")),
+    el("button", { class: "btn todo", title: t("shop_to_buy_hint"), onclick: () => openShopValidate([x]) }, "🛒 " + t("shop_to_buy")),
     el("button", { class: "link", title: t("edit"), "aria-label": t("edit"), onclick: () => openShopEdit(x) }, "✎")));
   if (done.length) {
     const d = el("details", {}, el("summary", {}, `${t("shop_done_title")} (${done.length})`));
@@ -1122,7 +1161,7 @@ function shoppingCard() {
         el("div", { class: "muted small" }, t("shop_done_by", { n: x.done_by_name || "?", d: fmtStamp(x.done_at) }),
           " · ", t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
       x.paid_by ? el("span", { class: "muted small" }, t("paid_by_n", { n: x.paid_by })) : null,
-      seeCost && x.cost_idr != null ? el("b", {}, fmtIDR(+x.cost_idr)) : null,
+      seeCost && x.cost_idr != null ? el("b", {}, fmtIDR(+x.cost_idr)) : x.daily_purchase_id ? el("span", { class: "muted small" }, t("shop_grouped")) : null,
       el("span", { class: "btn ok static" }, "✓ " + t("shop_bought"))));
     card.append(d);
   }
@@ -1141,14 +1180,16 @@ function payerSelect(current) {
     ...names.map((n) => el("option", { value: n.name, selected: n.name === def }, (n.kind === "menage" ? "🧹 " : "👤 ") + n.name)),
     current && !names.some((n) => n.name === current) ? el("option", { value: current, selected: true }, current) : null);
 }
-function openShopValidate(x) {
+function openShopValidate(items) {
+  const x = items[0], many = items.length > 1;
   openPanel(() => {
     const body = $("#panel-body"); body.replaceChildren();
-    const f = el("form", { class: "form" }, el("h3", {}, "✓ " + x.label),
-      el("p", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) })),
-      el("label", {}, t("price_idr"), el("input", { type: "number", name: "cost", min: 0, step: 500, required: true, inputmode: "numeric" })),
+    const f = el("form", { class: "form" }, el("h3", {}, "✓ " + items.map((i) => i.label).join(", ")),
+      many ? el("p", { class: "muted small" }, t("shop_group_total", { n: items.length }))
+        : el("p", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) })),
+      el("label", {}, many ? t("price_total_idr") : t("price_idr"), el("input", { type: "number", name: "cost", min: 0, step: 500, required: true, inputmode: "numeric" })),
       el("label", {}, t("paid_by"), payerSelect(null)),
-      el("label", {}, t("shop_desc"), el("textarea", { name: "note", rows: 3, maxlength: 500 }, x.note || "")),
+      el("label", {}, t("shop_desc"), el("textarea", { name: "note", rows: 3, maxlength: 500 }, many ? "" : x.note || "")),
       el("p", { class: "muted small" }, t("shop_validate_hint")));
     const msg = el("p", { class: "msg" });
     f.append(msg, el("div", { class: "row" }, el("span", { class: "spacer" }),
@@ -1156,7 +1197,9 @@ function openShopValidate(x) {
       el("button", { type: "submit", class: "primary" }, "✓ " + t("shop_bought"))));
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const { error } = await sb.rpc("validate_shopping_item", { p_id: x.id, p_cost: +f.cost.value, p_note: f.note.value.trim() || null, p_paid_by: f.paid_by.value || null });
+      const common = { p_cost: +f.cost.value, p_note: f.note.value.trim() || null, p_paid_by: f.paid_by.value || null };
+      const { error } = many ? await sb.rpc("validate_shopping_items", { p_ids: items.map((i) => i.id), ...common })
+        : await sb.rpc("validate_shopping_item", { p_id: x.id, ...common });
       if (error) return (msg.textContent = t("refused", { e: error.message }));
       closePanel(); loadAll();
     });
@@ -1190,8 +1233,10 @@ function openShopEdit(x) {
 }
 function dailyForm(d) {
   const quick = t("daily_quick");
+  // Cocher plusieurs articles achetés ensemble : ils forment le libellé (ex. « Lait, Café »), pour un prix total.
+  const chips = checkChips(quick, () => { f.label.value = checkedOf(chips).join(", "); });
   const f = el("form", { class: "card form" }, el("h3", {}, d ? t("edit") : t("daily_add")),
-    el("div", { class: "quick" }, ...quick.map((q) => el("button", { type: "button", class: "chip", onclick: () => { f.label.value = q; f.cost_idr.focus(); } }, q))),
+    d ? null : el("p", { class: "muted small" }, t("daily_tick_hint")), d ? null : chips,
     el("div", { class: "grid" },
       el("label", {}, t("date"), el("input", { type: "date", name: "bought_on", value: d?.bought_on || todayStr, required: true })),
       el("label", {}, t("daily_item"), el("input", { name: "label", required: true, maxlength: 200, value: d?.label || "", list: "daily-list" })),
@@ -1216,7 +1261,7 @@ function dailyForm(d) {
     msg.classList.toggle("ok", !error);
     msg.textContent = error ? t("refused", { e: error.message }) : t("saved");
     if (error) return;
-    if (d) closePanel(); else f.reset(), (f.bought_on.value = todayStr);
+    if (d) closePanel(); else f.reset(), (f.bought_on.value = todayStr), chips.querySelectorAll("input").forEach((c) => (c.checked = false));
     state.dailyMonth = row.bought_on.slice(0, 7);
     loadAll();
   });
@@ -1226,21 +1271,55 @@ function dailyForm(d) {
 // =====================================================================
 // Statistiques
 // =====================================================================
+// Années couvertes par les données (du premier séjour à l'année en cours).
+function dataYears() {
+  const first = state.reservations.filter((r) => !r.is_block).map((r) => +r.start_date.slice(0, 4));
+  const y0 = Math.min(now.getFullYear(), ...first);
+  return Array.from({ length: now.getFullYear() - y0 + 1 }, (_, i) => y0 + i);
+}
+// Taux d'occupation depuis le premier séjour jusqu'à aujourd'hui.
+function occupancySinceStart() {
+  const starts = state.items.filter((it) => it.status !== "Annulée" && !it.block).map((it) => it.start).sort();
+  if (!starts.length) return { nights: 0, days: 0, pct: 0, all: 0 };
+  const set = new Set(), all = new Set();
+  for (const it of state.items) {
+    if (it.status === "Annulée" || it.block) continue;
+    for (let d = it.start; d < it.end; d = addDays(d, 1)) { all.add(d); if (d <= todayStr) set.add(d); }
+  }
+  const days = Math.max(1, Math.round((parse(todayStr) - parse(starts[0])) / 864e5) + 1);
+  return { nights: set.size, days, pct: set.size / days, all: all.size, from: starts[0] };
+}
 function viewStats() {
-  const y = state.year;
+  const y = state.year, all = !!state.statsAll;
   const wrap = el("section", { class: "tab" });
+  const years = dataYears();
   wrap.append(el("div", { class: "toolbar" },
-    el("button", { onclick: () => { state.year--; renderAll(); } }, "‹"), el("h2", {}, t("stats_title", { y })),
-    el("button", { onclick: () => { state.year++; renderAll(); } }, "›")));
-  const st = platformStats(state.reservations, state.finances, y);
-  const { rows } = computeYear(y);
+    all ? null : el("button", { onclick: () => { state.year--; renderAll(); } }, "‹"),
+    el("h2", { style: all ? "text-transform:none" : null }, all ? t("stats_all_title") : t("stats_title", { y })),
+    all ? null : el("button", { onclick: () => { state.year++; renderAll(); } }, "›"),
+    el("span", { class: "spacer" }),
+    el("div", { class: "seg" },
+      el("button", { class: all ? "" : "on", onclick: () => { state.statsAll = false; renderAll(); } }, t("stats_by_year")),
+      el("button", { class: all ? "on" : "", onclick: () => { state.statsAll = true; renderAll(); } }, t("stats_since_start")))));
+  // Statistiques par plateforme, sur une année ou cumulées sur toutes les années.
+  const st = Object.fromEntries(PLATFORMS.map((p) => [p, { stays: 0, nights: 0, revenue: 0, nightsWithRevenue: 0, ratings: [] }]));
+  const rows = [];
+  for (const yy of all ? years : [y]) {
+    const one = platformStats(state.reservations, state.finances, yy);
+    for (const p of PLATFORMS) for (const k of ["stays", "nights", "revenue", "nightsWithRevenue"]) st[p][k] += one[p][k];
+    for (const p of PLATFORMS) st[p].ratings.push(...one[p].ratings);
+    rows.push(...computeYear(yy).rows);
+  }
   const totalRev = rows.reduce((a, r) => a + r.totalIdr, 0);
   const allRatings = Object.values(st).flatMap((s) => s.ratings);
-  const occ = occupancy(state.items, y);
+  const occ = all ? null : occupancy(state.items, y);
+  const oa = all ? occupancySinceStart() : null;
   wrap.append(el("div", { class: "kpis" },
-    kpi(t("occupancy"), fmtPct(occ.year.pct), `${occ.year.nights} ${t("nights")}`),
+    all ? kpi(t("occupancy"), fmtPct(oa.pct), oa.from ? t("since_date", { d: fmtDate(oa.from, { day: "numeric", month: "short", year: "numeric" }) }) : "")
+      : kpi(t("occupancy"), fmtPct(occ.year.pct), `${occ.year.nights} ${t("nights")}`),
     kpi(t("stays"), Object.values(st).reduce((a, s) => a + s.stays, 0), ""),
-    kpi(t("nights_total"), occ.year.nights, t("nights_hint")),
+    kpi(t("nights_total"), all ? oa.all : occ.year.nights, all ? t("nights_hint_all") : t("nights_hint")),
+    all ? kpi(t("total_idr"), fmtIDR(totalRev), fmtEUR(rows.reduce((a, r) => a + r.eur, 0))) : null,
     kpi(t("avg_rating"), allRatings.length ? stars(allRatings.reduce((a, b) => a + b, 0) / allRatings.length) : "–", allRatings.length ? `${allRatings.length}` : "")));
   const tb = el("tbody");
   for (const p of PLATFORMS) {
@@ -1255,14 +1334,29 @@ function viewStats() {
   }
   wrap.append(el("h3", {}, t("by_platform")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
     el("thead", {}, el("tr", {}, ...[t("platform"), t("stays"), t("nights"), t("avg_stay"), t("adr"), t("share"), t("avg_rating")].map((h) => el("th", {}, h)))), tb)));
-  // Occupation par mois (barres)
-  wrap.append(el("h3", {}, t("occ_by_month")));
+  // Occupation : par mois (une année) ou par année (depuis le début)
+  wrap.append(el("h3", {}, all ? t("occ_by_year") : t("occ_by_month")));
   const bars = el("div", { class: "bars" });
-  occ.months.forEach((m, i) => bars.append(el("div", { class: "barcol", title: fmtPct(m.pct) },
+  const series = all ? years.map((yy) => ({ lab: String(yy), pct: occupancy(state.items, yy).year.pct }))
+    : occ.months.map((m, i) => ({ lab: monthName(y, i).slice(0, 3), pct: m.pct }));
+  series.forEach((m) => bars.append(el("div", { class: "barcol", title: fmtPct(m.pct) },
     el("div", { class: "barval" }, Math.round(m.pct * 100) + "%"),
     el("div", { class: "barfill", style: `height:${Math.max(2, m.pct * 100)}%` }),
-    el("div", { class: "barlab" }, monthName(y, i).slice(0, 3)))));
+    el("div", { class: "barlab" }, m.lab))));
   wrap.append(bars);
+  if (all) {
+    // Récapitulatif par année
+    const tby = el("tbody");
+    for (const yy of years) {
+      const r = computeYear(yy).rows, o = occupancy(state.items, yy).year;
+      const ps = platformStats(state.reservations, state.finances, yy);
+      tby.append(el("tr", {}, el("td", {}, String(yy)), el("td", {}, PLATFORMS.reduce((a, p) => a + ps[p].stays, 0)),
+        el("td", {}, o.nights), el("td", {}, fmtPct(o.pct)), el("td", {}, fmtIDR(r.reduce((a, x) => a + x.totalIdr, 0))),
+        el("td", {}, fmtIDR(r.reduce((a, x) => a + x.netIdr, 0))), el("td", {}, el("b", {}, fmtEUR(r.reduce((a, x) => a + x.netEur, 0))))));
+    }
+    wrap.append(el("h3", {}, t("by_year")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
+      el("thead", {}, el("tr", {}, ...[t("year"), t("stays"), t("nights"), t("occupancy"), t("total_idr"), t("net_after"), t("net_after_eur")].map((h) => el("th", {}, h)))), tby)));
+  }
   // Statistiques envoyées par les plateformes (e-mails de performance)
   wrap.append(el("h3", {}, t("platform_reports")));
   const reps = state.platformReports || [];
@@ -1284,7 +1378,7 @@ function viewStats() {
     wrap.append(el("div", { class: "card" }, platformChip(p, false), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
       el("thead", {}, el("tr", {}, ...[t("metric"), t("latest"), t("previous"), t("period")].map((h) => el("th", {}, h)))), tb))));
   }
-  wrap.append(gmbSection(y));
+  wrap.append(gmbSection(all ? null : y));
   return wrap;
 }
 
@@ -1295,20 +1389,21 @@ function gmbSection(y) {
   box.append(el("div", { class: "toolbar" }, el("h3", {}, "📍 " + t("gmb_title")), el("span", { class: "spacer" }),
     el("a", { class: "chip", href: "https://www.google.com/maps/search/?api=1&query=Le+Nid+du+Clair+de+Lune+Wanagiri+Bali", target: "_blank", rel: "noopener noreferrer" }, t("gmb_open") + " ↗"),
     isAdmin() ? el("button", { class: "ghost", onclick: () => openGmb(null) }, t("gmb_add")) : null));
-  const rows = state.gmb.filter((g) => g.month.startsWith(String(y))).sort((a, b) => a.month.localeCompare(b.month));
+  const rows = state.gmb.filter((g) => y == null || g.month.startsWith(String(y))).sort((a, b) => a.month.localeCompare(b.month));
+  const per = y == null ? t("stats_since_start") : String(y);
   const revs = state.gmbReviews;
   const avg = revs.filter((r) => r.rating != null);
   const sum = (k) => rows.reduce((a, r) => a + (+r[k] || 0), 0);
   box.append(el("div", { class: "kpis" },
     kpi(t("gmb_rating"), avg.length ? stars(avg.reduce((a, r) => a + +r.rating, 0) / avg.length) : "–", `${revs.length} ${t("gmb_reviews_n")}`),
-    kpi(t("gmb_profile_views"), sum("profile_views"), String(y)),
-    kpi(t("gmb_website_clicks"), sum("website_clicks"), String(y)),
-    kpi(t("gmb_calls"), sum("calls"), String(y))));
+    kpi(t("gmb_profile_views"), sum("profile_views"), per),
+    kpi(t("gmb_website_clicks"), sum("website_clicks"), per),
+    kpi(t("gmb_calls"), sum("calls"), per)));
   if (!rows.length) box.append(el("p", { class: "muted small" }, t("gmb_empty")));
   else box.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
     el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...GMB.map((k) => el("th", {}, t("gmb_" + k))))),
     el("tbody", {}, ...rows.map((r) => el("tr", { onclick: isAdmin() ? () => openGmb(r) : null },
-      el("td", {}, monthName(y, parse(r.month).getMonth())), ...GMB.map((k) => el("td", {}, r[k] ?? "–"))))),
+      el("td", {}, parse(r.month).toLocaleDateString(loc(), { month: "short", year: y == null ? "numeric" : undefined })), ...GMB.map((k) => el("td", {}, r[k] ?? "–"))))),
     el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...GMB.map((k) => el("td", {}, sum(k))))))));
   if (revs.length) {
     box.append(el("h4", {}, t("gmb_reviews")));
