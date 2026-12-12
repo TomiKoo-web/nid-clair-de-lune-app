@@ -361,3 +361,15 @@ Object.assign(window.I18N.fr, { see_all_messages: "Voir tous les messages" }); O
 Object.assign(window.I18N.fr, { special_requests: "Demandes particulières", guests_count: "{a} adulte(s), {c} enfant(s)" });
 Object.assign(window.I18N.en, { special_requests: "Special requests", guests_count: "{a} adult(s), {c} child(ren)" });
 Object.assign(window.I18N.id, { special_requests: "Permintaan khusus", guests_count: "{a} dewasa, {c} anak" });
+Object.assign(window.I18N.fr, { claim_hint: "Tu vois toutes les affectations. Si un séjour n'est pris par personne, clique sur « Je m'en occupe ».", claim: "Je m'en occupe", me: "moi", unclaim: "Me retirer", unclaim_confirm: "Te retirer de ce ménage ?" });
+Object.assign(window.I18N.en, { claim_hint: "You see every assignment. If nobody has a stay, click « I'll take it ».", claim: "I'll take it", me: "me", unclaim: "Remove me", unclaim_confirm: "Remove yourself from this cleaning?" });
+Object.assign(window.I18N.id, { claim_hint: "Kamu bisa lihat semua pembagian tugas. Kalau belum ada yang ambil, klik « Saya ambil ».", claim: "Saya ambil", me: "saya", unclaim: "Batal ambil", unclaim_confirm: "Batalkan tugas bersih-bersih ini?" });
+Object.assign(window.I18N.fr, { cleaning_by2: "2e personne (facultatif)", second_person: "2e personne", same_person: "Choisis une autre personne.", join: "Je viens aussi" });
+Object.assign(window.I18N.en, { cleaning_by2: "2nd person (optional)", second_person: "2nd person", same_person: "Pick a different person.", join: "I'll join" });
+Object.assign(window.I18N.id, { cleaning_by2: "Orang ke-2 (opsional)", second_person: "Orang ke-2", same_person: "Pilih orang lain.", join: "Saya ikut" });
+Object.assign(window.I18N.fr, { work_title: "Travail", my_jobs: "Mes travaux", report_today: "Travail terminé", k_menage: "Ménage", k_arrosage: "Arrosage", k_autre: "Autre",
+  work_kind: "Type de travail", planning: "Planning", planning_hint: "Travaux prévus, même sans réservation (ex. arrosage). Chacun voit le planning de tous.", planning_empty: "Rien de prévu pour l'instant.", i_come: "Je viens" });
+Object.assign(window.I18N.en, { work_title: "Work", my_jobs: "My jobs", report_today: "Job done", k_menage: "Cleaning", k_arrosage: "Watering", k_autre: "Other",
+  work_kind: "Type of work", planning: "Schedule", planning_hint: "Planned work, even with no booking (e.g. watering). Everyone sees the whole schedule.", planning_empty: "Nothing planned yet.", i_come: "I'll come" });
+Object.assign(window.I18N.id, { work_title: "Pekerjaan", my_jobs: "Tugas saya", report_today: "Pekerjaan selesai", k_menage: "Bersih-bersih", k_arrosage: "Menyiram", k_autre: "Lainnya",
+  work_kind: "Jenis pekerjaan", planning: "Jadwal", planning_hint: "Pekerjaan yang direncanakan, walau tanpa tamu (mis. menyiram). Semua bisa lihat jadwal.", planning_empty: "Belum ada jadwal.", i_come: "Saya datang" });
