@@ -1202,7 +1202,7 @@ const GMB = ["profile_views", "searches", "directions", "website_clicks", "calls
 function gmbSection(y) {
   const box = el("div", { class: "card" });
   box.append(el("div", { class: "toolbar" }, el("h3", {}, "📍 " + t("gmb_title")), el("span", { class: "spacer" }),
-    el("a", { class: "chip", href: "https://business.google.com/", target: "_blank", rel: "noopener noreferrer" }, t("gmb_open") + " ↗"),
+    el("a", { class: "chip", href: "https://www.google.com/maps/search/?api=1&query=Le+Nid+du+Clair+de+Lune+Wanagiri+Bali", target: "_blank", rel: "noopener noreferrer" }, t("gmb_open") + " ↗"),
     isAdmin() ? el("button", { class: "ghost", onclick: () => openGmb(null) }, t("gmb_add")) : null));
   const rows = state.gmb.filter((g) => g.month.startsWith(String(y))).sort((a, b) => a.month.localeCompare(b.month));
   const revs = state.gmbReviews;
