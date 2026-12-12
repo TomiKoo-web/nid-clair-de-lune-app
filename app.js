@@ -1754,7 +1754,7 @@ function viewStats() {
       : kpi(t("occupancy"), fmtPct(occ.year.pct), `${occ.year.nights} ${t("nights")}`),
     kpi(t("stays"), Object.values(st).reduce((a, s) => a + s.stays, 0), ""),
     kpi(t("nights_total"), all ? oa.all : occ.year.nights, all ? t("nights_hint_all") : t("nights_hint")),
-    all ? kpi(t("total_idr"), fmtIDR(totalRev), fmtEUR(rows.reduce((a, r) => a + r.eur, 0))) : null,
+    kpi(t("total_idr"), fmtIDR(totalRev), fmtEUR(rows.reduce((a, r) => a + r.eur, 0))),
     kpi(t("avg_rating"), allRatings.length ? stars(allRatings.reduce((a, b) => a + b, 0) / allRatings.length) : "–", allRatings.length ? `${allRatings.length}` : "")));
   // Booking.com : pas de montant par séjour, seulement les factures mensuelles.
   // Estimation = revenu net des factures / nuits Booking des mêmes mois.
