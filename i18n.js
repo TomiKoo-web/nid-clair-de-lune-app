@@ -394,3 +394,6 @@ Object.assign(window.I18N.en, { monthly_salary_title: "Fixed monthly salary", mo
   salary_hint: "Pay = cleanings marked « Job done » × rate + fixed monthly salary (set at the bottom). Watering is covered by the fixed salary. The month cell is for an adjustment and saves automatically." });
 Object.assign(window.I18N.id, { monthly_salary_title: "Gaji tetap bulanan", monthly_salary_hint: "Untuk menyiram dan perawatan: dihitung tiap bulan, di luar bersih-bersih yang dibayar per tugas. Menyiram tidak dibayar per tugas (tetap dapat poin).", fixed_short: "tetap",
   salary_hint: "Gaji = bersih-bersih « Pekerjaan selesai » × tarif + gaji tetap bulanan. Menyiram termasuk gaji tetap. Kolom bulan untuk penyesuaian." });
+Object.assign(window.I18N.fr, { previous_stay: "Séjour précédent", ended_on: "parti le {d}", cleaning_done: "ménage fait" });
+Object.assign(window.I18N.en, { previous_stay: "Previous stay", ended_on: "left on {d}", cleaning_done: "cleaning done" });
+Object.assign(window.I18N.id, { previous_stay: "Tamu sebelumnya", ended_on: "pergi {d}", cleaning_done: "sudah dibersihkan" });

@@ -592,6 +592,21 @@ function viewList() {
     todayBox.append(el("div", { class: "today-item" }, el("span", { class: "today-tag" }, tag(it)),
       el("div", { class: "today-grid" + (reqBox || msgBox ? "" : " solo") }, row, reqBox || msgBox ? el("div", { class: "today-side" }, reqBox, msgBox) : null)));
   }
+  // Séjour précédent : le dernier séjour terminé, en plus petit, juste avant « Aujourd'hui ».
+  const prev = past.find((i) => i.status !== "Annulée" && !i.block);
+  if (prev) {
+    const r = prev.res || {};
+    const pm = prev.kind === "res" ? state.messages.filter((m) => m.reservation_id === prev.id).length : 0;
+    const prevBox = el("section", { class: "prev-box" },
+      el("h4", {}, "⏮ " + t("previous_stay"), el("span", { class: "muted" }, " · " + t("ended_on", { d: fmtDate(prev.end, { weekday: "long", day: "numeric", month: "long" }) }))),
+      stayRow(prev, () => openStay(prev)),
+      el("div", { class: "muted small prev-meta" }, [
+        r.rating != null ? stars(+r.rating) : null,
+        r.review ? "“" + (r.review.length > 140 ? r.review.slice(0, 140) + "…" : r.review) + "”" : null,
+        pm ? `💬 ${pm} ${t("messages").toLowerCase()}` : null,
+        state.reports.some((w) => w.reservation_id === prev.id) ? "✓ " + t("cleaning_done") : null].filter(Boolean).join(" · ")));
+    wrap.append(prevBox);
+  }
   wrap.append(todayBox);
   const section = (title, arr, cls) => {
     const list = el("div", { class: "stay-list " + cls });
