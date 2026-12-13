@@ -1949,7 +1949,8 @@ function platformReportsSection() {
   const D = (d, y) => fmtDate(d, y ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" });
   box.append(el("p", { class: "muted small" }, `${D(R.from, 1)} → ${D(R.to, 1)}` + (R.prevFrom ? " · " + t("rep_vs", { a: D(R.prevFrom), b: D(R.prevTo, 1) }) : "")));
   if (!reps.length) { box.append(el("p", { class: "muted small" }, t("stats_note"))); return box; }
-  const inR = (x, a, b) => !!a && x.period_end >= a && x.period_end <= b;
+  // Un rapport qui couvre une période plus longue que la fenêtre choisie (ex. 365 jours en vue 4 semaines) n'est pas compté.
+  const inR = (x, a, b) => !!a && x.period_end >= a && x.period_end <= b && nights(x.period_start, x.period_end) <= nights(a, b) + 7;
   for (const p of PLATFORMS) {
     const mine = reps.filter((r) => r.platform === p);
     if (!mine.length) continue;
