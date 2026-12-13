@@ -505,3 +505,9 @@ Object.assign(window.I18N.en, { rep_4w: "4 weeks", rep_3m: "3 months", rep_6m: "
 Object.assign(window.I18N.id, { rep_4w: "4 minggu", rep_3m: "3 bulan", rep_6m: "6 bulan", rep_12m: "12 bulan", rep_all: "Semua", rep_custom: "Tanggal…",
   rep_vs: "dibanding {a} → {b}", rep_count: "{n} laporan dalam periode", rep_none: "Tidak ada laporan di periode ini (terakhir: {d}).",
   rep_avg: "(rata-rata)", rep_sum: "(total)", rep_period: "Periode dipilih", rep_prev: "Periode sebelumnya", rep_from: "Dari", rep_to: "Sampai" });
+Object.assign(window.I18N.fr, { past_assigned: "Précédentes (travail accompli)" });
+Object.assign(window.I18N.en, { past_assigned: "Past (work completed)" });
+Object.assign(window.I18N.id, { past_assigned: "Sebelumnya (pekerjaan selesai)" });
+Object.assign(window.I18N.fr, { undo_report: "Annuler cette déclaration", undo_report_confirm: "Annuler cette déclaration ? Le séjour repassera dans les affectations à venir." });
+Object.assign(window.I18N.en, { undo_report: "Undo this report", undo_report_confirm: "Undo this report? The stay will go back to upcoming assignments." });
+Object.assign(window.I18N.id, { undo_report: "Batalkan laporan ini", undo_report_confirm: "Batalkan laporan ini? Tamu akan kembali ke tugas mendatang." });

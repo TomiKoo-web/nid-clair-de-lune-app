@@ -696,6 +696,13 @@ function assignSelect(r) {
   };
   return el("span", { class: "assign-pair" }, mk("staff_id"), r.staff_id ? mk("staff_id2") : null);
 }
+// Annuler une déclaration par erreur : elle disparaît, et le séjour repasse dans les affectations à venir.
+async function undoReport(x) {
+  if (!confirm(t("undo_report_confirm"))) return;
+  const { error } = await sb.from("work_reports").delete().eq("id", x.id);
+  if (error) return alert(t("refused", { e: error.message }));
+  loadAll();
+}
 const doneFor = (r) => state.reports.some((w) => w.reservation_id === r.id);
 
 // ---------- Points et badges ----------
@@ -875,9 +882,12 @@ function viewWork() {
     wrap.append(el("div", { class: "kpis" }, kpi(t("jobs_this_month"), n, monthName(now.getFullYear(), now.getMonth())), miniBadge(mine)));
   }
   // Séjours à venir : l'admin/associé affecte ; le ménage ne voit que les siens.
-  const upcoming = state.reservations.filter((r) => r.status !== "Annulée" && !r.is_block && r.end_date >= addDays(todayStr, -2)
-    && (!isMenage() || hasStaff(r, state.myStaffId)))
+  // Un séjour dont le travail est déclaré quitte la liste à venir et passe dans « Précédentes ».
+  const mine = (r) => r.status !== "Annulée" && !r.is_block && (!isMenage() || hasStaff(r, state.myStaffId));
+  const upcoming = state.reservations.filter((r) => mine(r) && r.end_date >= addDays(todayStr, -2) && !doneFor(r))
     .sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 30);
+  const doneList = state.reservations.filter((r) => mine(r) && doneFor(r) && r.start_date <= todayStr)
+    .sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 10);
   wrap.append(el("h3", {}, isMenage() ? t("my_jobs") : t("assigned")));
   const list = el("div", { class: "stay-list" });
   for (const r of upcoming) {
@@ -892,6 +902,14 @@ function viewWork() {
   }
   if (!upcoming.length) list.append(el("p", { class: "muted" }, isMenage() ? t("no_my_jobs") : t("no_stays")));
   wrap.append(list);
+  if (doneList.length) {
+    wrap.append(el("h3", {}, t("past_assigned")));
+    wrap.append(el("div", { class: "stay-list" }, ...doneList.map((r) => el("div", { class: "stay static" },
+      el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
+      el("div", {}, el("div", { class: "who" }, itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
+        el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)}`)),
+      el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done")))))));
+  }
   if (isFinance()) wrap.append(el("p", { class: "small" }, el("button", { class: "link", onclick: () => { state.tab = "badges"; renderAll(); } }, "🏆 " + t("see_badges") + " ›")));
   // Formulaire « Travail accompli »
   if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
@@ -910,7 +928,9 @@ function viewWork() {
       el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
         x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
       items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
-      x.notes ? el("div", { class: "warn-text" }, "⚠ " + x.notes) : null));
+      x.notes ? el("div", { class: "warn-text" }, "⚠ " + x.notes) : null,
+      (isFinance() || (x.staff_id === state.myStaffId && x.report_date >= addDays(todayStr, -7)))
+        ? el("div", { class: "row" }, el("button", { class: "ghost small", onclick: () => undoReport(x) }, "↩ " + t("undo_report"))) : null));
   }
   return wrap;
 }
