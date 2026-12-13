@@ -633,7 +633,9 @@ function viewList() {
       msgs.length > 3 ? el("button", { class: "link", onclick: () => openStay(it) }, t("see_all_messages")) : null)
       : isMember() && it.kind === "res" ? el("p", { class: "muted small" }, "💬 " + t("no_messages")) : null;
     // Le séjour à gauche, ses demandes et messages en face, à droite.
-    todayBox.append(el("div", { class: "today-item" }, el("span", { class: "today-tag" }, tag(it)),
+    // Travail déjà fait pour ce séjour : encadré « Fait par … » sous l'étiquette du jour.
+    const doneBox = it.kind === "res" && doneBy(it) ? el("div", { class: "today-done" }, "✓ " + t("done_by", { n: doneBy(it) })) : null;
+    todayBox.append(el("div", { class: "today-item" }, el("span", { class: "today-tag" }, tag(it)), doneBox,
       el("div", { class: "today-grid" + (reqBox || msgBox ? "" : " solo") }, row, reqBox || msgBox ? el("div", { class: "today-side" }, reqBox, msgBox) : null)));
   }
   // Séjour précédent : le dernier séjour terminé, en plus petit, juste avant « Aujourd'hui ».
