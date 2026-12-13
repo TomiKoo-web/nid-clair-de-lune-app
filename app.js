@@ -58,13 +58,13 @@ function guestsShort(r) {
 function itemLabel(it) {
   if (it.kind !== "res") return it.ical_label;
   if (it.res.is_block) return ["🚫 " + t("blocked"), it.res.notes].filter(Boolean).join(" · ");
-  return [it.res.guest_name || t("unknown_name_short", { p: it.platform }), guestsShort(it.res), stars(it.res.rating)].filter(Boolean).join(" · ");
+  return [(flagOf(it.res.booker_country) + " " + (it.res.guest_name || t("unknown_name_short", { p: it.platform }))).trim(), guestsShort(it.res), stars(it.res.rating)].filter(Boolean).join(" · ");
 }
 // Note : 5 étoiles dorées pour un 5/5, sinon « ★ 4,5 ».
 const ratingEl = (r) => r == null ? null : +r >= 5 ? el("span", { class: "gold-stars", title: "5/5" }, "★★★★★") : el("span", { class: "rating" }, stars(r));
 function itemLabelEl(it, compact = false) {
   if (it.kind !== "res" || it.res.is_block) return itemLabel(it);
-  const base = [it.res.guest_name || t("unknown_name_short", { p: it.platform }), guestsShort(it.res)].filter(Boolean).join(" · ");
+  const base = [(flagOf(it.res.booker_country) + " " + (it.res.guest_name || t("unknown_name_short", { p: it.platform }))).trim(), guestsShort(it.res)].filter(Boolean).join(" · ");
   // Dans le calendrier, l'étoile dorée passe devant le nom pour rester visible.
   if (compact) return el("span", {}, +it.res.rating >= 5 ? el("span", { class: "gold-stars" }, "★ ") : null, base);
   return el("span", {}, base, it.res.rating != null ? " " : "", ratingEl(it.res.rating));
@@ -1778,6 +1778,47 @@ function occupancySinceStart() {
   const days = Math.max(1, Math.round((parse(todayStr) - parse(starts[0])) / 864e5) + 1);
   return { nights: set.size, days, pct: set.size / days, all: all.size, from: starts[0] };
 }
+// Drapeau à partir du code pays à deux lettres (ex. "fr" → 🇫🇷). Vide si le code est inconnu.
+const flagOf = (code) => /^[a-z]{2}$/i.test(code || "") ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 127397 + c.charCodeAt(0))) : "";
+const countryName = (code) => { try { return new Intl.DisplayNames([loc()], { type: "region" }).of(code.toUpperCase()); } catch { return code.toUpperCase(); } };
+// Camembert des pays des réservants : séjours confirmés, sur l'année choisie ou depuis le début.
+function countrySection(year) {
+  const counts = {};
+  for (const r of state.reservations) {
+    if (!/^[a-z]{2}$/i.test(r.booker_country || "") || r.is_block || r.status !== "Confirmée") continue;
+    if (year && +r.start_date.slice(0, 4) !== year) continue;
+    const c = r.booker_country.toLowerCase();
+    counts[c] = (counts[c] || 0) + 1;
+  }
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((a, e) => a + e[1], 0);
+  const box = el("section", { class: "card" }, el("h3", {}, t("country_title")));
+  if (!total) { box.append(el("p", { class: "muted" }, t("country_none"))); return box; }
+  const colors = ["#2e7d6b", "#d9822b", "#4a6fa5", "#b5485d", "#7c6bb0", "#8a9a2b", "#c25e9a", "#3b8ea5", "#9c6644", "#5f6b7a"];
+  const R = 80, C = 90;
+  let a0 = -Math.PI / 2;
+  const slices = entries.map(([code, n], i) => {
+    const color = colors[i % colors.length];
+    let shape;
+    if (entries.length === 1) shape = `<circle cx="${C}" cy="${C}" r="${R}" fill="${color}"/>`;
+    else {
+      const a1 = a0 + (n / total) * 2 * Math.PI;
+      const x0 = C + R * Math.cos(a0), y0 = C + R * Math.sin(a0), x1 = C + R * Math.cos(a1), y1 = C + R * Math.sin(a1);
+      shape = `<path d="M${C} ${C} L${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z" fill="${color}"/>`;
+      a0 = a1;
+    }
+    return shape;
+  });
+  const legend = entries.map(([code, n], i) => el("li", {},
+    el("span", { class: "pie-sw", style: `background:${colors[i % colors.length]}` }), flagOf(code) + " " + countryName(code),
+    el("span", { class: "muted" }, ` · ${n} (${Math.round((n / total) * 100)} %)`)));
+  const pie = el("div", { class: "pie-wrap" });
+  pie.innerHTML = `<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="${t("country_title")}">${slices.join("")}</svg>`;
+  pie.append(el("ul", { class: "pie-legend" }, ...legend));
+  box.append(pie);
+  return box;
+}
+
 function viewStats() {
   const y = state.year, all = !!state.statsAll;
   const wrap = el("section", { class: "tab" });
@@ -1856,6 +1897,7 @@ function viewStats() {
       el("thead", {}, el("tr", {}, ...[t("year"), t("stays"), t("nights"), t("occupancy"), t("total_idr"), t("net_after"), t("net_after_eur")].map((h) => el("th", {}, h)))), tby)));
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
+  wrap.append(countrySection(all ? null : y));
   wrap.append(platformReportsSection());
   wrap.append(gmbSection(all ? null : y));
   return wrap;

@@ -517,3 +517,6 @@ Object.assign(window.I18N.id, { edit_report: "Ubah", edit_report_title: "Ubah la
 Object.assign(window.I18N.fr, { done_by: "Fait par {n}" });
 Object.assign(window.I18N.en, { done_by: "Done by {n}" });
 Object.assign(window.I18N.id, { done_by: "Dikerjakan oleh {n}" });
+Object.assign(window.I18N.fr, { country_title: "Pays des réservants (Booking)", country_none: "Pas encore de pays renseigné pour cette période." });
+Object.assign(window.I18N.en, { country_title: "Booker countries (Booking)", country_none: "No country recorded for this period yet." });
+Object.assign(window.I18N.id, { country_title: "Negara pemesan (Booking)", country_none: "Belum ada negara tercatat untuk periode ini." });
