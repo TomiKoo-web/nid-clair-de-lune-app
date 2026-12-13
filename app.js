@@ -1472,31 +1472,33 @@ function viewPurchases() {
     } else { todo += +p.cost_idr || 0; todoE += eurOf(p); }
     const href = safeUrl(p.url);
     tb.append(el("tr", { class: ok ? "" : "todo", onclick: isAdmin() ? () => openPurchase(p) : null },
-      el("td", {}, p.bought_on ? fmtDate(p.bought_on, { day: "numeric", month: "short", year: "numeric" }) : "–"),
-      el("td", {}, p.category), el("td", { class: "wrap" }, p.label, p.notes ? el("div", { class: "muted small" }, p.notes) : null),
+      el("td", { class: "wrap" }, p.label, p.notes ? el("div", { class: "muted small" }, p.notes) : null),
       el("td", {}, fmtIDR(+p.cost_idr)), el("td", {}, p.cost_idr ? fmtEUR(eurOf(p)) : "–"),
       el("td", {}, el("span", { class: "badge" + (ok ? "" : " warn") }, ok ? t("done_p") : t("todo"))),
+      el("td", {}, p.bought_on ? fmtDate(p.bought_on, { day: "numeric", month: "short", year: "numeric" }) : "–"),
+      el("td", {}, p.category),
       el("td", {}, href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, t("open_link") + " ↗") : "")));
   }
   // Investissement total (ce n'est pas une charge) : sert au rendement locatif dans Revenus.
   const inv = +(state.settings.investment?.amount) || 0;
   const invInput = el("input", { type: "number", min: 0, step: 100, value: inv, disabled: !isAdmin(), "aria-label": t("invest_eur") });
   const invMsg = el("span", { class: "msg ok small" });
-  wrap.append(el("div", { class: "kpis" },
+  const investBlock = el("div", { class: "invest-bottom" },
     el("div", { class: "kpi invest-kpi" }, el("div", { class: "muted small" }, t("invest_total")), el("div", { class: "big" }, fmtEUR(inv)),
       isAdmin() ? el("div", { class: "row" }, invInput, el("button", { class: "ghost small-btn", onclick: async () => {
         const { error } = await sb.from("settings").upsert({ key: "investment", value: { amount: +invInput.value || 0, currency: "EUR" } });
         invMsg.textContent = error ? t("refused", { e: error.message }) : "✓"; if (!error) setTimeout(loadAll, 300);
       } }, t("save")), invMsg) : null,
-      el("div", { class: "muted small" }, t("invest_hint"))),
-    kpi(t("total_confirmed"), fmtIDR(done), fmtEUR(doneE)), kpi(t("total_todo"), fmtIDR(todo), fmtEUR(todoE))));
+      el("div", { class: "muted small" }, t("invest_hint"))));
+  if (!isAdmin()) wrap.append(el("p", { class: "muted small" }, t("admin_only")));
+  wrap.append(el("h3", {}, t("all_expenses")), el("div", { class: "table-wrap" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
+    el("thead", {}, el("tr", {}, ...[t("label"), t("cost"), t("cost_eur"), t("status"), t("date"), t("category"), t("link")].map((h) => el("th", {}, h)))), tb)));
   const years = Object.keys(byYear).sort().reverse();
   if (years.length) wrap.append(el("h3", {}, t("confirmed_by_year")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
     el("thead", {}, el("tr", {}, ...[t("year"), t("count"), "IDR", "EUR"].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...years.map((yy) => el("tr", {}, el("td", {}, yy), el("td", {}, byYear[yy].n), el("td", {}, fmtIDR(byYear[yy].idr)), el("td", {}, el("b", {}, fmtEUR(byYear[yy].eur)))))))));
-  if (!isAdmin()) wrap.append(el("p", { class: "muted small" }, t("admin_only")));
-  wrap.append(el("h3", {}, t("all_expenses")), el("div", { class: "table-wrap" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
-    el("thead", {}, el("tr", {}, ...[t("date"), t("category"), t("label"), t("cost"), t("cost_eur"), t("status"), t("link")].map((h) => el("th", {}, h)))), tb)));
+  wrap.append(el("div", { class: "kpis" }, kpi(t("total_confirmed"), fmtIDR(done), fmtEUR(doneE)), kpi(t("total_todo"), fmtIDR(todo), fmtEUR(todoE))));
+  wrap.append(investBlock);
   return wrap;
 }
 function openPurchase(p) {

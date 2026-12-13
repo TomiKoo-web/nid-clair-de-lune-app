@@ -540,3 +540,6 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
 .fold > summary::-webkit-details-marker { display: none; }
 .fold > summary::before { content: "▸"; color: var(--muted, #888); width: 1em; }
 .fold[open] > summary::before { content: "▾"; }
+
+.invest-bottom { display: flex; justify-content: flex-end; margin: 1.5rem 0 .5rem; }
+.invest-bottom .kpi { width: 100%; max-width: 360px; }
