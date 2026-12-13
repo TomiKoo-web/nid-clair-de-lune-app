@@ -1452,6 +1452,29 @@ function chargesSettings(staff) {
   return f;
 }
 
+// Colonnes de la liste Dépenses : affichées ou non, et leur ordre. Mémorisé sur cet appareil.
+const PURCH_COLS = ["label", "cost", "cost_eur", "status", "date", "category", "link"];
+const purchColLabel = (k) => ({ label: t("label"), cost: t("cost"), cost_eur: t("cost_eur"), status: t("status"), date: t("date"), category: t("category"), link: t("link") })[k];
+function purchPrefs() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem("purch_cols") || "{}") || {}; } catch (e) { p = {}; }
+  const saved = Array.isArray(p.order) ? p.order.filter((k) => PURCH_COLS.includes(k)) : [];
+  const order = [...new Set([...saved, ...PURCH_COLS])];
+  const hidden = Array.isArray(p.hidden) ? p.hidden.filter((k) => PURCH_COLS.includes(k)) : [];
+  return { order, hidden };
+}
+function savePurchPrefs(p) { try { localStorage.setItem("purch_cols", JSON.stringify(p)); } catch (e) { /* stockage indisponible : pas de mémorisation */ } }
+function purchColsPanel(prefs) {
+  const move = (i, d) => { const order = [...prefs.order]; [order[i], order[i + d]] = [order[i + d], order[i]]; savePurchPrefs({ ...prefs, order }); renderAll(); };
+  return el("details", { class: "fold purch-cols", open: !!state.purchColsOpen, ontoggle: (e) => { state.purchColsOpen = e.currentTarget.open; } },
+    el("summary", {}, t("columns_title")),
+    ...prefs.order.map((k, i) => el("div", { class: "col-row" },
+      el("label", {}, el("input", { type: "checkbox", checked: !prefs.hidden.includes(k), onchange: (e) => {
+        const hidden = e.currentTarget.checked ? prefs.hidden.filter((x) => x !== k) : [...prefs.hidden, k];
+        savePurchPrefs({ ...prefs, hidden }); renderAll(); } }), " " + purchColLabel(k)),
+      el("button", { class: "ghost small-btn", disabled: i === 0, "aria-label": t("move_up"), onclick: () => move(i, -1) }, "▲"),
+      el("button", { class: "ghost small-btn", disabled: i === prefs.order.length - 1, "aria-label": t("move_down"), onclick: () => move(i, 1) }, "▼"))));
+}
 // =====================================================================
 // Dépenses (gérées par l'admin)
 // =====================================================================
@@ -1459,26 +1482,39 @@ function viewPurchases() {
   const wrap = el("section", { class: "tab" });
   wrap.append(el("div", { class: "toolbar" }, el("h2", {}, t("purchases_title")), el("span", { class: "spacer" }),
     isAdmin() ? el("button", { class: "primary", onclick: () => openPurchase(null) }, t("add_purchase")) : null));
-  const tb = el("tbody");
+  const prefs = purchPrefs();
+  const flt = state.purchFilter = state.purchFilter || { status: "all", cat: "" };
+  const cats = [...new Set(state.purchases.map((p) => p.category).filter(Boolean))].sort();
+  wrap.append(el("div", { class: "row purch-filter" },
+    el("label", {}, t("filter_status"), el("select", { onchange: (e) => { flt.status = e.currentTarget.value; renderAll(); } },
+      ...[["all", t("filter_all")], ["todo", t("todo")], ["done", t("done_p")]].map(([v, l]) => el("option", { value: v, selected: flt.status === v }, l)))),
+    el("label", {}, t("category"), el("select", { onchange: (e) => { flt.cat = e.currentTarget.value; renderAll(); } },
+      el("option", { value: "", selected: !flt.cat }, t("filter_all_cats")),
+      ...cats.map((c) => el("option", { value: c, selected: flt.cat === c }, c))))));
   let done = 0, todo = 0, doneE = 0, todoE = 0;
   const byYear = {};
   const eurOf = (p) => (p.cost_idr ? +p.cost_idr / (+p.fx_eur_idr || state.fallbackRate) : 0);
-  for (const p of state.purchases) {
-    const ok = p.status === "Confirmé";
-    if (ok) {
+  // « À faire » d'abord, puis « Confirmé ». Dans chaque groupe, la plus récente en premier.
+  const sorted = [...state.purchases].sort((a, b) => (a.status === "Confirmé") - (b.status === "Confirmé") || String(b.bought_on || "").localeCompare(String(a.bought_on || "")));
+  for (const p of sorted) {
+    if (p.status === "Confirmé") {
       done += +p.cost_idr || 0; doneE += eurOf(p);
       const yy = p.bought_on ? p.bought_on.slice(0, 4) : "–";
       byYear[yy] = byYear[yy] || { idr: 0, eur: 0, n: 0 }; byYear[yy].idr += +p.cost_idr || 0; byYear[yy].eur += eurOf(p); byYear[yy].n++;
     } else { todo += +p.cost_idr || 0; todoE += eurOf(p); }
-    const href = safeUrl(p.url);
-    tb.append(el("tr", { class: ok ? "" : "todo", onclick: isAdmin() ? () => openPurchase(p) : null },
-      el("td", { class: "wrap" }, p.label, p.notes ? el("div", { class: "muted small" }, p.notes) : null),
-      el("td", {}, fmtIDR(+p.cost_idr)), el("td", {}, p.cost_idr ? fmtEUR(eurOf(p)) : "–"),
-      el("td", {}, el("span", { class: "badge" + (ok ? "" : " warn") }, ok ? t("done_p") : t("todo"))),
-      el("td", {}, p.bought_on ? fmtDate(p.bought_on, { day: "numeric", month: "short", year: "numeric" }) : "–"),
-      el("td", {}, p.category),
-      el("td", {}, href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, t("open_link") + " ↗") : "")));
   }
+  const visible = sorted.filter((p) => (flt.status === "all" || (flt.status === "done") === (p.status === "Confirmé")) && (!flt.cat || p.category === flt.cat));
+  const cell = {
+    label: (p) => el("td", { class: "wrap" }, p.label, p.notes ? el("div", { class: "muted small" }, p.notes) : null),
+    cost: (p) => el("td", {}, fmtIDR(+p.cost_idr)),
+    cost_eur: (p) => el("td", {}, p.cost_idr ? fmtEUR(eurOf(p)) : "–"),
+    status: (p) => el("td", {}, el("span", { class: "badge" + (p.status === "Confirmé" ? "" : " warn") }, p.status === "Confirmé" ? t("done_p") : t("todo"))),
+    date: (p) => el("td", {}, p.bought_on ? fmtDate(p.bought_on, { day: "numeric", month: "short", year: "numeric" }) : "–"),
+    category: (p) => el("td", {}, p.category),
+    link: (p) => { const href = safeUrl(p.url); return el("td", {}, href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, t("open_link") + " ↗") : ""); },
+  };
+  const shown = prefs.order.filter((k) => !prefs.hidden.includes(k));
+  const tb = el("tbody", {}, ...visible.map((p) => el("tr", { class: p.status === "Confirmé" ? "" : "todo", onclick: isAdmin() ? () => openPurchase(p) : null }, ...shown.map((k) => cell[k](p)))));
   // Investissement total (ce n'est pas une charge) : sert au rendement locatif dans Revenus.
   const inv = +(state.settings.investment?.amount) || 0;
   const invInput = el("input", { type: "number", min: 0, step: 100, value: inv, disabled: !isAdmin(), "aria-label": t("invest_eur") });
@@ -1490,14 +1526,19 @@ function viewPurchases() {
         invMsg.textContent = error ? t("refused", { e: error.message }) : "✓"; if (!error) setTimeout(loadAll, 300);
       } }, t("save")), invMsg) : null,
       el("div", { class: "muted small" }, t("invest_hint"))));
+  wrap.append(purchColsPanel(prefs));
   if (!isAdmin()) wrap.append(el("p", { class: "muted small" }, t("admin_only")));
   wrap.append(el("h3", {}, t("all_expenses")), el("div", { class: "table-wrap" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
-    el("thead", {}, el("tr", {}, ...[t("label"), t("cost"), t("cost_eur"), t("status"), t("date"), t("category"), t("link")].map((h) => el("th", {}, h)))), tb)));
+    el("thead", {}, el("tr", {}, ...shown.map((k) => el("th", {}, purchColLabel(k))))), tb)));
   const years = Object.keys(byYear).sort().reverse();
   if (years.length) wrap.append(el("h3", {}, t("confirmed_by_year")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },
     el("thead", {}, el("tr", {}, ...[t("year"), t("count"), "IDR", "EUR"].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...years.map((yy) => el("tr", {}, el("td", {}, yy), el("td", {}, byYear[yy].n), el("td", {}, fmtIDR(byYear[yy].idr)), el("td", {}, el("b", {}, fmtEUR(byYear[yy].eur)))))))));
-  wrap.append(el("div", { class: "kpis" }, kpi(t("total_confirmed"), fmtIDR(done), fmtEUR(doneE)), kpi(t("total_todo"), fmtIDR(todo), fmtEUR(todoE))));
+  // Totaux tout en bas : confirmés, restants à faire, puis le total général.
+  wrap.append(el("div", { class: "kpis" },
+    kpi(t("costs_confirmed_total"), fmtIDR(done), fmtEUR(doneE)),
+    kpi(t("costs_todo_total"), fmtIDR(todo), fmtEUR(todoE)),
+    kpi(t("costs_grand_total"), fmtIDR(done + todo), fmtEUR(doneE + todoE))));
   wrap.append(investBlock);
   return wrap;
 }
