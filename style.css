@@ -521,5 +521,16 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
 .rep-card > summary::after { content: "▾"; margin-left: .6rem; color: var(--muted, #888); }
 .rep-card:not([open]) > summary::after { content: "▸"; }
 
-.mc-wrap svg { display: block; max-width: 640px; height: auto; }
+/* Revenus mensuels : pleine largeur ; sur téléphone, défilement horizontal plutôt que des libellés illisibles. */
+.mc-wrap { width: 100%; overflow-x: auto; }
+.mc-wrap svg { display: block; width: 100%; min-width: 520px; height: auto; }
 .mc-legend { display: flex; gap: .5rem; align-items: center; font-size: .9rem; margin: .3rem 0; }
+
+/* Occupation par mois : 12 colonnes qui tiennent sur téléphone sans déborder. */
+.bars > .barcol { min-width: 0; overflow: hidden; }
+.bars > .barlab { white-space: nowrap; }
+@media (max-width: 600px) {
+  .bars { gap: .2rem; padding: .8rem .3rem .4rem; }
+  .barval, .barlab { font-size: .55rem; }
+  .barfill { max-width: 100%; }
+}
