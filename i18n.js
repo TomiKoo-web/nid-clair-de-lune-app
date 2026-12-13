@@ -514,3 +514,6 @@ Object.assign(window.I18N.id, { undo_report: "Batalkan laporan ini", undo_report
 Object.assign(window.I18N.fr, { edit_report: "Modifier", edit_report_title: "Modifier la déclaration", cancel_edit: "Annuler la modification" });
 Object.assign(window.I18N.en, { edit_report: "Edit", edit_report_title: "Edit report", cancel_edit: "Cancel edit" });
 Object.assign(window.I18N.id, { edit_report: "Ubah", edit_report_title: "Ubah laporan", cancel_edit: "Batal ubah" });
+Object.assign(window.I18N.fr, { done_by: "Fait par {n}" });
+Object.assign(window.I18N.en, { done_by: "Done by {n}" });
+Object.assign(window.I18N.id, { done_by: "Dikerjakan oleh {n}" });

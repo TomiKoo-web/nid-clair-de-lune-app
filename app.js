@@ -898,7 +898,7 @@ function viewWork() {
       el("div", {}, el("div", { class: "who" }, itemLabel(it)),
         el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)} · ${nights(r.start_date, r.end_date)} ${t("nights")}`)),
       el("div", { class: "right" }, isFinance() ? assignSelect(r) : isMenage() ? null : el("span", { class: "badge" }, r.staff_id ? "🧹 " + staffNames(r) : t("unassigned")),
-        doneFor(r) ? el("span", { class: "badge ok" }, "✓ " + t("job_done") + (doneBy(r) ? " · " + doneBy(r) : "")) : null,
+        doneFor(r) ? el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))) : null,
         isMember() ? el("button", { class: "link", onclick: () => openStay(it) }, "✎") : null)));
   }
   if (!upcoming.length) list.append(el("p", { class: "muted" }, isMenage() ? t("no_my_jobs") : t("no_stays")));
@@ -909,7 +909,7 @@ function viewWork() {
       el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
       el("div", {}, el("div", { class: "who" }, itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
         el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)}`)),
-      el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done") + (doneBy(r) ? " · " + doneBy(r) : "")))))));
+      el("div", { class: "right" }, el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))))))));
   }
   if (isFinance()) wrap.append(el("p", { class: "small" }, el("button", { class: "link", onclick: () => { state.tab = "badges"; renderAll(); } }, "🏆 " + t("see_badges") + " ›")));
   // Formulaire « Travail accompli »
