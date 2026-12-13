@@ -21,6 +21,8 @@ const t = (k, vars = {}) => {
   return s;
 };
 const loc = () => t("locale");
+// Avis client dans la langue de l'appli (fr, en, id) ; à défaut, le texte d'origine.
+const reviewText = (r) => (r.review_i18n || {})[loc().slice(0, 2)] || r.review;
 
 // ---------- Outils ----------
 const urlHash = window.location.hash;
@@ -510,7 +512,7 @@ function openStay(it) {
       for (const m of msgs) body.append(el("div", { class: "bubble" },
         el("div", { class: "muted small" }, [m.author, m.sent_at ? new Date(m.sent_at).toLocaleString(loc()) : ""].filter(Boolean).join(" · ")),
         el("div", {}, m.body)));
-      if (r.review) body.append(el("h4", {}, t("review")), el("blockquote", {}, r.review));
+      if (r.review) body.append(el("h4", {}, t("review")), el("blockquote", {}, reviewText(r)));
     }
   });
 }
@@ -648,7 +650,7 @@ function viewList() {
       stayRow(prev, () => openStay(prev)),
       el("div", { class: "muted small prev-meta" }, [
         r.rating != null ? stars(+r.rating) : null,
-        r.review ? "“" + (r.review.length > 140 ? r.review.slice(0, 140) + "…" : r.review) + "”" : null,
+        reviewText(r) ? "“" + (reviewText(r).length > 140 ? reviewText(r).slice(0, 140) + "…" : reviewText(r)) + "”" : null,
         pm ? `💬 ${pm} ${t("messages").toLowerCase()}` : null,
         state.reports.some((w) => w.reservation_id === prev.id) ? "✓ " + t("cleaning_done") : null].filter(Boolean).join(" · ")));
     wrap.append(prevBox);
