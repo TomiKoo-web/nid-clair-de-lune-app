@@ -1852,6 +1852,13 @@ function countrySection(year) {
   return box;
 }
 
+// Section repliable : fermée par défaut, une petite flèche l'ouvre. L'état reste mémorisé pendant la session.
+function foldSection(key, title, content) {
+  state.foldOpen = state.foldOpen || {};
+  return el("details", { class: "fold", open: !!state.foldOpen[key], ontoggle: (e) => { state.foldOpen[key] = e.currentTarget.open; } },
+    el("summary", {}, title), content);
+}
+
 function viewStats() {
   const y = state.year, all = !!state.statsAll;
   const wrap = el("section", { class: "tab" });
@@ -1932,8 +1939,8 @@ function viewStats() {
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
   if (!all) wrap.append(monthlyCompareSection(y));
   wrap.append(countrySection(all ? null : y));
-  wrap.append(platformReportsSection());
-  wrap.append(gmbSection(all ? null : y));
+  wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));
+  wrap.append(foldSection("gmb", t("gmb_title"), gmbSection(all ? null : y)));
   return wrap;
 }
 
@@ -1973,7 +1980,7 @@ function platformReportsSection() {
   const R = repRange(), rr = state.repRange;
   const seg = el("div", { class: "seg rep-seg" }, ...REP_PRESETS.map(([k, d]) => el("button", { class: rr.k === k ? "on" : "",
     onclick: () => { state.repRange = { k, from: d > 0 ? addDays(todayStr, -d) : rr.from, to: d > 0 ? todayStr : rr.to }; renderAll(); } }, t("rep_" + k))));
-  box.append(el("div", { class: "toolbar" }, el("h3", {}, t("platform_reports")), el("span", { class: "spacer" }), seg));
+  box.append(el("div", { class: "toolbar" }, el("span", { class: "spacer" }), seg));
   if (rr.k === "custom") {
     const upd = (k) => (e) => { const n = { ...state.repRange, [k]: e.target.value }; if (n.from && n.to && n.from <= n.to) { state.repRange = n; renderAll(); } };
     box.append(el("div", { class: "row rep-dates" },
@@ -2025,7 +2032,7 @@ function platformReportsSection() {
 const GMB = ["profile_views", "searches", "directions", "website_clicks", "calls", "chat_clicks", "interactions"];
 function gmbSection(y) {
   const box = el("div", { class: "card" });
-  box.append(el("div", { class: "toolbar" }, el("h3", {}, "📍 " + t("gmb_title")), el("span", { class: "spacer" }),
+  box.append(el("div", { class: "toolbar" }, el("span", { class: "spacer" }),
     el("a", { class: "chip", href: "https://www.google.com/maps/search/?api=1&query=Le+Nid+du+Clair+de+Lune+Wanagiri+Bali", target: "_blank", rel: "noopener noreferrer" }, t("gmb_open") + " ↗"),
     isAdmin() ? el("button", { class: "ghost", onclick: () => openGmb(null) }, t("gmb_add")) : null));
   const rows = state.gmb.filter((g) => y == null || g.month.startsWith(String(y))).sort((a, b) => a.month.localeCompare(b.month));
