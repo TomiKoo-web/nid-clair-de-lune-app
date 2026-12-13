@@ -515,3 +515,8 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
 .pie-legend { list-style: none; padding: 0; margin: 0; }
 .pie-legend li { display: flex; gap: .4rem; align-items: center; margin: .25rem 0; }
 .pie-sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+.rep-card > summary { list-style: none; cursor: pointer; display: flex; }
+.rep-card > summary::-webkit-details-marker { display: none; }
+.rep-card > summary::after { content: "▾"; margin-left: .6rem; color: var(--muted, #888); }
+.rep-card:not([open]) > summary::after { content: "▸"; }

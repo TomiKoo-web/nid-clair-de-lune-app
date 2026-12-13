@@ -1954,8 +1954,10 @@ function platformReportsSection() {
     const mine = reps.filter((r) => r.platform === p);
     if (!mine.length) continue;
     const cur = mine.filter((x) => inR(x, R.from, R.to)), prev = mine.filter((x) => inR(x, R.prevFrom, R.prevTo));
-    const card = el("div", { class: "card" });
-    card.append(el("div", { class: "toolbar" }, platformChip(p, false),
+    // Carte repliable : on garde en mémoire l'état ouvert/fermé de chaque plateforme.
+    const card = el("details", { class: "card rep-card", open: (state.repOpen || {})[p] !== false,
+      ontoggle: (e) => { state.repOpen = { ...(state.repOpen || {}), [p]: e.currentTarget.open }; } });
+    card.append(el("summary", { class: "toolbar rep-summary" }, platformChip(p, false),
       el("span", { class: "muted small" }, t("rep_count", { n: new Set(cur.map((x) => x.period_start + x.period_end)).size }))));
     if (!cur.length) {
       card.append(el("p", { class: "muted small" }, t("rep_none", { d: D(mine.map((x) => x.period_end).sort().pop(), 1) })));
