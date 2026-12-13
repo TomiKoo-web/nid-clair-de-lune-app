@@ -1015,8 +1015,17 @@ function workForm(editing) {
     if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), report_time: fd.get("report_time") || null,
       adults: num("adults"), children: num("children"), guest_mood: fd.get("guest_mood_c") || null });
     if (kind === "arrosage") Object.assign(row, { report_time: fd.get("report_time") || null, outdoor: [...fd.getAll("water"), ...fd.getAll("prune")] });
-    const { error } = editing ? await sb.from("work_reports").update(row).eq("id", editing.id)
-      : await sb.from("work_reports").upsert(row, { onConflict: "staff_id,report_date,kind" });
+    // Une déclaration par séjour et par type (ou par personne, date et type sans séjour) : on met à jour si elle existe, sinon on crée.
+    let target = editing ? editing.id : null;
+    if (!target) {
+      let q = sb.from("work_reports").select("id").eq("kind", kind);
+      q = row.reservation_id ? q.eq("reservation_id", row.reservation_id)
+        : q.eq("staff_id", row.staff_id).eq("report_date", row.report_date).is("reservation_id", null);
+      const { data: found } = await q;
+      target = found?.[0]?.id || null;
+    }
+    const { error } = target ? await sb.from("work_reports").update(row).eq("id", target)
+      : await sb.from("work_reports").insert(row);
     msg.classList.toggle("ok", !error);
     msg.textContent = error ? t("refused", { e: error.message }) : t("report_saved");
     if (!error) setTimeout(loadAll, 600);
