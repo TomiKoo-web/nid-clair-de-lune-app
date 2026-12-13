@@ -520,3 +520,6 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
 .rep-card > summary::-webkit-details-marker { display: none; }
 .rep-card > summary::after { content: "▾"; margin-left: .6rem; color: var(--muted, #888); }
 .rep-card:not([open]) > summary::after { content: "▸"; }
+
+.mc-wrap svg { display: block; max-width: 640px; height: auto; }
+.mc-legend { display: flex; gap: .5rem; align-items: center; font-size: .9rem; margin: .3rem 0; }

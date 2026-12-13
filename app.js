@@ -1781,6 +1781,39 @@ function occupancySinceStart() {
 // Drapeau à partir du code pays à deux lettres (ex. "fr" → 🇫🇷). Vide si le code est inconnu.
 const flagOf = (code) => /^[a-z]{2}$/i.test(code || "") ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 127397 + c.charCodeAt(0))) : "";
 const countryName = (code) => { try { return new Intl.DisplayNames([loc()], { type: "region" }).of(code.toUpperCase()); } catch { return code.toUpperCase(); } };
+// Revenus mensuels de toutes les plateformes : année choisie contre l'année précédente, deux couleurs.
+function monthlyCompareSection(y) {
+  const cur = computeYear(y).rows, prev = computeYear(y - 1).rows;
+  const today = new Date();
+  const lastM = y === today.getFullYear() ? today.getMonth() : y < today.getFullYear() ? 11 : -1;
+  const max = Math.max(1, ...cur.map((r, i) => (i <= lastM ? r.eur || 0 : 0)), ...prev.map((r) => r.eur || 0));
+  const W = 640, H = 240, P = 8, gw = (W - 2 * P) / 12, bw = gw * 0.36, base = H - 26;
+  const hOf = (v) => (base - 10) * (v / max);
+  const mName = (m) => new Date(2026, m, 1).toLocaleDateString(loc(), { month: "short" });
+  const colCur = "#2e7d6b", colPrev = "#9aa5b1";
+  let bars = "";
+  for (let m = 0; m < 12; m++) {
+    const x0 = P + m * gw + gw * 0.12;
+    const pv = prev[m].eur || 0, cv = m <= lastM ? cur[m].eur || 0 : 0;
+    bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(pv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(pv).toFixed(1)}" fill="${colPrev}"><title>${y - 1} · ${mName(m)} : ${fmtEUR(pv)}</title></rect>`;
+    bars += `<rect x="${(x0 + bw + 2).toFixed(1)}" y="${(base - hOf(cv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(cv).toFixed(1)}" fill="${colCur}"><title>${y} · ${mName(m)} : ${fmtEUR(cv)}</title></rect>`;
+    bars += `<text x="${(x0 + bw + 1).toFixed(1)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor">${mName(m)}</text>`;
+  }
+  const sumTo = (rows, last) => rows.slice(0, Math.max(last, 0) + 1).reduce((a, r) => a + (r.eur || 0), 0);
+  const totCur = sumTo(cur, lastM), totPrev = sumTo(prev, lastM < 0 ? 11 : lastM);
+  const pct = totPrev ? Math.round((totCur / totPrev - 1) * 100) : null;
+  const box = el("section", { class: "card" }, el("h3", {}, t("monthly_compare_title", { y, p: y - 1 })));
+  const chart = el("div", { class: "mc-wrap" });
+  chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("monthly_compare_title", { y, p: y - 1 })}">${bars}</svg>`;
+  box.append(chart,
+    el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: `background:${colCur}` }), ` ${y}`,
+      el("span", { class: "pie-sw", style: `background:${colPrev}` }), ` ${y - 1}`),
+    el("p", { class: "muted small" }, t("monthly_compare_note")),
+    el("p", {}, t("monthly_compare_totals", { a: fmtEUR(totCur), b: fmtEUR(totPrev), p: y - 1,
+      pct: pct == null ? "–" : (pct > 0 ? "+" : "") + pct + " %" })));
+  return box;
+}
+
 // Camembert des pays des réservants : séjours confirmés, sur l'année choisie ou depuis le début.
 function countrySection(year) {
   const counts = {};
@@ -1897,6 +1930,7 @@ function viewStats() {
       el("thead", {}, el("tr", {}, ...[t("year"), t("stays"), t("nights"), t("occupancy"), t("total_idr"), t("net_after"), t("net_after_eur")].map((h) => el("th", {}, h)))), tby)));
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
+  if (!all) wrap.append(monthlyCompareSection(y));
   wrap.append(countrySection(all ? null : y));
   wrap.append(platformReportsSection());
   wrap.append(gmbSection(all ? null : y));
