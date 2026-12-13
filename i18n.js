@@ -511,3 +511,6 @@ Object.assign(window.I18N.id, { past_assigned: "Sebelumnya (pekerjaan selesai)" 
 Object.assign(window.I18N.fr, { undo_report: "Annuler cette déclaration", undo_report_confirm: "Annuler cette déclaration ? Le séjour repassera dans les affectations à venir." });
 Object.assign(window.I18N.en, { undo_report: "Undo this report", undo_report_confirm: "Undo this report? The stay will go back to upcoming assignments." });
 Object.assign(window.I18N.id, { undo_report: "Batalkan laporan ini", undo_report_confirm: "Batalkan laporan ini? Tamu akan kembali ke tugas mendatang." });
+Object.assign(window.I18N.fr, { edit_report: "Modifier", edit_report_title: "Modifier la déclaration", cancel_edit: "Annuler la modification" });
+Object.assign(window.I18N.en, { edit_report: "Edit", edit_report_title: "Edit report", cancel_edit: "Cancel edit" });
+Object.assign(window.I18N.id, { edit_report: "Ubah", edit_report_title: "Ubah laporan", cancel_edit: "Batal ubah" });

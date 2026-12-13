@@ -704,6 +704,7 @@ async function undoReport(x) {
   loadAll();
 }
 const doneFor = (r) => state.reports.some((w) => w.reservation_id === r.id);
+const doneBy = (r) => { const w = state.reports.find((x) => x.reservation_id === r.id); return w ? staffName(w.staff_id) : null; };
 
 // ---------- Points et badges ----------
 const BADGE_COLORS = ["#7fae6b", "#e0a84f", "#d98a6a", "#c96b5c", "#b85450", "#8e5bb5", "#5b7fd6", "#e8c46c"];
@@ -897,7 +898,7 @@ function viewWork() {
       el("div", {}, el("div", { class: "who" }, itemLabel(it)),
         el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)} · ${nights(r.start_date, r.end_date)} ${t("nights")}`)),
       el("div", { class: "right" }, isFinance() ? assignSelect(r) : isMenage() ? null : el("span", { class: "badge" }, r.staff_id ? "🧹 " + staffNames(r) : t("unassigned")),
-        doneFor(r) ? el("span", { class: "badge ok" }, "✓ " + t("job_done")) : null,
+        doneFor(r) ? el("span", { class: "badge ok" }, "✓ " + t("job_done") + (doneBy(r) ? " · " + doneBy(r) : "")) : null,
         isMember() ? el("button", { class: "link", onclick: () => openStay(it) }, "✎") : null)));
   }
   if (!upcoming.length) list.append(el("p", { class: "muted" }, isMenage() ? t("no_my_jobs") : t("no_stays")));
@@ -908,7 +909,7 @@ function viewWork() {
       el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
       el("div", {}, el("div", { class: "who" }, itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
         el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)}`)),
-      el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done")))))));
+      el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done") + (doneBy(r) ? " · " + doneBy(r) : "")))))));
   }
   if (isFinance()) wrap.append(el("p", { class: "small" }, el("button", { class: "link", onclick: () => { state.tab = "badges"; renderAll(); } }, "🏆 " + t("see_badges") + " ›")));
   // Formulaire « Travail accompli »
@@ -923,27 +924,47 @@ function viewWork() {
     const k = x.kind || "menage";
     const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
       : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
-    wrap.append(el("div", { class: "card small report" },
+    const box = el("div", { class: "report-box" }); wrap.append(box);
+    box.append(el("div", { class: "card small report" },
       el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`), res ? ` · ${res.guest_name || res.platform}` : "",
       el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
         x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
       items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
       x.notes ? el("div", { class: "warn-text" }, "⚠ " + x.notes) : null,
       (isFinance() || (x.staff_id === state.myStaffId && x.report_date >= addDays(todayStr, -7)))
-        ? el("div", { class: "row" }, el("button", { class: "ghost small", onclick: () => undoReport(x) }, "↩ " + t("undo_report"))) : null));
+        ? el("div", { class: "row" },
+          el("button", { class: "ghost small", onclick: () => box.replaceChildren(el("h3", {}, t("edit_report_title")), workForm(x),
+            el("button", { class: "ghost", type: "button", onclick: () => renderAll() }, t("cancel_edit"))) }, "✎ " + t("edit_report")),
+          el("button", { class: "ghost small", onclick: () => undoReport(x) }, "↩ " + t("undo_report"))) : null));
   }
   return wrap;
 }
 
+// Pré-remplit le formulaire avec une déclaration existante (bouton Modifier).
+function prefillReport(f, x) {
+  const set = (name, val) => { const i = f.querySelector(`[name="${name}"]`); if (i) i.value = val ?? ""; };
+  const check = (name, vals) => f.querySelectorAll(`input[name="${name}"]`).forEach((i) => { i.checked = (vals || []).includes(i.value); });
+  const radio = (name, val) => f.querySelectorAll(`input[name="${name}"]`).forEach((i) => { i.checked = i.value === (val || ""); });
+  const k = x.kind || "menage";
+  f.querySelectorAll('input[name="kind"]').forEach((i) => { i.checked = i.value === k; });
+  set("report_date", x.report_date); set("report_time", x.report_time); set("staff_id", x.staff_id);
+  set("reservation_id", x.reservation_id ?? ""); set("adults", x.adults); set("children", x.children); set("notes", x.notes);
+  if (k === "menage") { radio("villa_state", x.villa_state); radio("guest_mood_m", x.guest_mood);
+    check("beds", x.beds); check("cleaning", x.cleaning); check("outdoor_m", x.outdoor); }
+  if (k === "checkin") radio("guest_mood_c", x.guest_mood);
+  if (k === "arrosage") { check("water", x.outdoor); const p = f.querySelector('input[name="prune"]'); if (p) p.checked = (x.outdoor || []).includes("taille"); }
+}
+
 // « Travail accompli » : 4 types, chacun avec ses propres champs.
-function workForm() {
+function workForm(editing) {
   const f = el("form", { class: "card form work-form" });
   const check = (name, vals, prefix) => el("div", { class: "checks" },
     ...vals.map((v) => el("label", { class: "chip check" }, el("input", { type: "checkbox", name, value: v }), t(prefix + v))));
   const radio = (name, vals, prefix) => el("div", { class: "checks" },
     ...vals.map((v) => el("label", { class: "chip check" }, el("input", { type: "radio", name, value: v }), t(prefix + v))));
   const stays = state.reservations.filter((r) => r.status !== "Annulée" && r.end_date >= addDays(todayStr, -7) && r.start_date <= addDays(todayStr, 7)
-    && !r.is_block && (!isMenage() || hasStaff(r, state.myStaffId) || !r.staff_id));
+    && !r.is_block && (!isMenage() || hasStaff(r, state.myStaffId) || !r.staff_id)
+    && (!doneFor(r) || (editing && r.id === editing.reservation_id)));
   const staySel = (name) => el("select", { name }, el("option", { value: "" }, t("none_stay")),
     ...stays.map((r) => el("option", { value: r.id }, `${r.guest_name || t("unknown_name_short", { p: r.platform })} (${fmtDate(r.start_date)} → ${fmtDate(r.end_date)})`)));
   const sec = (k, ...children) => el("div", { class: "kind-sec", "data-k": k }, ...children);
@@ -978,6 +999,7 @@ function workForm() {
     f.querySelectorAll(".kind-sec").forEach((n) => (n.hidden = !n.dataset.k.split(" ").includes(k)));
     f.querySelector(".notes-label").textContent = t(NOTE_HINT[k]);
   };
+  if (editing) prefillReport(f, editing);
   setTimeout(toggle);
   const msg = el("p", { class: "msg" });
   f.append(msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
@@ -993,7 +1015,8 @@ function workForm() {
     if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), report_time: fd.get("report_time") || null,
       adults: num("adults"), children: num("children"), guest_mood: fd.get("guest_mood_c") || null });
     if (kind === "arrosage") Object.assign(row, { report_time: fd.get("report_time") || null, outdoor: [...fd.getAll("water"), ...fd.getAll("prune")] });
-    const { error } = await sb.from("work_reports").upsert(row, { onConflict: "staff_id,report_date,kind" });
+    const { error } = editing ? await sb.from("work_reports").update(row).eq("id", editing.id)
+      : await sb.from("work_reports").upsert(row, { onConflict: "staff_id,report_date,kind" });
     msg.classList.toggle("ok", !error);
     msg.textContent = error ? t("refused", { e: error.message }) : t("report_saved");
     if (!error) setTimeout(loadAll, 600);
