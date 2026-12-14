@@ -531,3 +531,7 @@ Object.assign(window.I18N.id, { filter_status: "Status", filter_all: "Semua", fi
 Object.assign(window.I18N.fr, { last_seen: "Dernière connexion", never_seen: "Jamais" });
 Object.assign(window.I18N.en, { last_seen: "Last sign-in", never_seen: "Never" });
 Object.assign(window.I18N.id, { last_seen: "Terakhir masuk", never_seen: "Belum pernah" });
+
+Object.assign(window.I18N.fr, { booker_country: "Pays (code 2 lettres)", booker_city: "Ville" });
+Object.assign(window.I18N.en, { booker_country: "Country (2-letter code)", booker_city: "City" });
+Object.assign(window.I18N.id, { booker_country: "Negara (kode 2 huruf)", booker_city: "Kota" });

@@ -400,6 +400,8 @@ function openStay(it) {
     const opt = (v, label, cur) => el("option", { value: v, selected: String(cur ?? "") === String(v) }, label);
     f.append(el("div", { class: "grid" },
       el("label", {}, t("guest"), el("input", { name: "guest_name", value: r.guest_name || "", maxlength: 120 })),
+      el("label", {}, t("booker_country"), el("input", { name: "booker_country", value: r.booker_country || "", maxlength: 2, placeholder: "us", autocomplete: "off" })),
+      el("label", {}, t("booker_city"), el("input", { name: "booker_city", value: r.booker_city || "", maxlength: 80 })),
       el("label", {}, t("platform"), el("select", { name: "platform" }, ...PLATFORMS.map((p) => opt(p, p, r.platform)))),
       el("label", {}, t("arrival"), el("input", { type: "date", name: "start_date", value: r.start_date, required: true })),
       el("label", {}, t("departure"), el("input", { type: "date", name: "end_date", value: r.end_date, required: true })),
@@ -485,6 +487,7 @@ function openStay(it) {
       const num = (k) => (f[k].value === "" ? null : +f[k].value);
       const row = { platform: v("platform"), guest_name: v("guest_name"), start_date: v("start_date"), end_date: v("end_date"),
         booking_ref: v("booking_ref"), status: v("status"), notes: v("notes"), adults: num("adults"), children: num("children"),
+        booker_country: v("booker_country") && /^[a-z]{2}$/i.test(v("booker_country")) ? v("booker_country").toLowerCase() : null, booker_city: v("booker_city"),
         ...(isFinance() ? { staff_id: num("staff_id"), staff_id2: num("staff_id2") } : {}) };
       if (row.staff_id2 && !row.staff_id) { row.staff_id = row.staff_id2; row.staff_id2 = null; }
       if (row.staff_id2 && row.staff_id2 === row.staff_id) row.staff_id2 = null;
