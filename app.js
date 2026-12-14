@@ -677,7 +677,7 @@ function viewList() {
 // =====================================================================
 const VS = ["tres_propre", "peu_sale", "sale", "tres_sale"];
 const GM = ["discret", "sympa", "froid", "agace", "desagreable"];
-const BEDS = ["lit", "sofabed", "matelas", "lit_bebe"];
+const BEDS = ["lit", "sofabed", "matelas", "lit_bebe", "chaise_bebe"];
 const CLEAN = ["room", "living", "kitchen", "bathroom"];
 const KITCHEN = ["oeufs", "pain", "cafe", "the", "confiture", "indomie", "energen", "water_dispenser", "water_supply"]; // check-in : cuisine prête
 const OUT = ["terrasse", "terrasse_arriere", "vitres"];                       // ménage : extérieur (l'arrosage a son propre type)
