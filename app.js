@@ -2181,7 +2181,7 @@ function viewTeam() {
     sb.rpc("team_last_seen").then(({ data: seen, error }) => {
       const at = Object.fromEntries((Array.isArray(seen) ? seen : []).map((r) => [r.id, r.last_sign_in_at]));
       for (const [id, cell] of Object.entries(seenCells)) {
-        cell.textContent = error ? "–" : at[id] ? fmtDate(at[id], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : t("never_seen");
+        cell.textContent = error ? "–" : at[id] ? new Date(at[id]).toLocaleString(loc(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : t("never_seen");
       }
     });
     staffBox.replaceChildren();
