@@ -23,6 +23,8 @@ const t = (k, vars = {}) => {
 const loc = () => t("locale");
 // Avis client dans la langue de l'appli (fr, en, id) ; à défaut, le texte d'origine.
 // Remarque d'un rapport de travail dans la langue de l'appli (traduction enregistrée) ; à défaut, le texte d'origine.
+// Équipement bébé demandé pour un séjour (lit, chaise).
+const babyNeeds = (r) => [r?.need_baby_bed ? "🛏 " + t("b_lit_bebe") : null, r?.need_high_chair ? "🪑 " + t("b_chaise_bebe") : null].filter(Boolean).join(" · ");
 const noteText = (x) => (x.notes_i18n || {})[loc().slice(0, 2)] || x.notes;
 const reviewText = (r) => (r.review_i18n || {})[loc().slice(0, 2)] || r.review;
 
@@ -409,6 +411,9 @@ function openStay(it) {
       el("label", {}, t("departure"), el("input", { type: "date", name: "end_date", value: r.end_date, required: true })),
       el("label", {}, t("adults"), el("input", { type: "number", name: "adults", min: 0, max: 20, value: r.adults ?? "" })),
       el("label", {}, t("children"), el("input", { type: "number", name: "children", min: 0, max: 20, value: r.children ?? "" })),
+      el("div", { class: "checks" },
+        el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "need_baby_bed", checked: !!r.need_baby_bed }), "🛏 " + t("b_lit_bebe")),
+        el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "need_high_chair", checked: !!r.need_high_chair }), "🪑 " + t("b_chaise_bebe"))),
       el("label", {}, t("ref"), el("input", { name: "booking_ref", value: r.booking_ref || "", maxlength: 60 })),
       el("label", {}, t("status"), el("select", { name: "status" }, ...["Reçue", "Confirmée", "Annulée"].map((s) => opt(s, t("st_" + s), r.status))))));
     // Affectation ménage
@@ -489,6 +494,7 @@ function openStay(it) {
       const num = (k) => (f[k].value === "" ? null : +f[k].value);
       const row = { platform: v("platform"), guest_name: v("guest_name"), start_date: v("start_date"), end_date: v("end_date"),
         booking_ref: v("booking_ref"), status: v("status"), notes: v("notes"), adults: num("adults"), children: num("children"),
+        need_baby_bed: !!f.need_baby_bed?.checked, need_high_chair: !!f.need_high_chair?.checked,
         booker_country: v("booker_country") && /^[a-z]{2}$/i.test(v("booker_country")) ? v("booker_country").toLowerCase() : null, booker_city: v("booker_city"),
         ...(isFinance() ? { staff_id: num("staff_id"), staff_id2: num("staff_id2") } : {}) };
       if (row.staff_id2 && !row.staff_id) { row.staff_id = row.staff_id2; row.staff_id2 = null; }
@@ -627,9 +633,10 @@ function viewList() {
     const r = it.res || {};
     const note = r.notes && !/Départ non précisé|montant compté/i.test(r.notes) ? r.notes : "";
     const reqs = msgs.filter(isReq);
-    const reqBox = (r.adults || r.children || note || reqs.length) && it.kind === "res" ? el("div", { class: "today-req" },
+    const reqBox = (r.adults || r.children || note || reqs.length || babyNeeds(r)) && it.kind === "res" ? el("div", { class: "today-req" },
       el("div", { class: "today-tag" }, "⭐ " + t("special_requests")),
       r.adults || r.children ? el("div", {}, "👥 " + t("guests_count", { a: r.adults || 0, c: r.children || 0 })) : null,
+      babyNeeds(r) ? el("div", {}, babyNeeds(r)) : null,
       note ? el("div", {}, "📝 " + note) : null,
       ...reqs.slice(0, 3).map((m) => el("div", {}, "❓ " + (m.body.length > 220 ? m.body.slice(0, 220) + "…" : m.body)))) : null;
     const msgBox = msgs.length ? el("div", { class: "today-msgs" },
@@ -1034,6 +1041,7 @@ function workForm(editing) {
     const r = state.reservations.find((x) => x.id === +(f.reservation_id?.value || 0));
     guestsInfo.textContent = !r ? "" : (r.adults == null && r.children == null) ? "👥 " + t("guests_unknown")
       : "👥 " + t("guests_count", { a: r.adults || 0, c: r.children || 0 });
+    if (r && babyNeeds(r)) guestsInfo.textContent += " · " + t("to_prepare") + " : " + babyNeeds(r);
     return r;
   };
   const sec = (k, ...children) => el("div", { class: "kind-sec", "data-k": k }, ...children);
