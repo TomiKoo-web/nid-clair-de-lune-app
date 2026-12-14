@@ -2137,7 +2137,7 @@ function viewTeam() {
   const rows = [];      // comptes : { p, name, sel }
   const forms = [];     // fiches du personnel
   const tableWrap = el("div", { class: "table-wrap" }, el("table", { class: "rev" },
-    el("thead", {}, el("tr", {}, ...[t("name"), t("email"), t("role")].map((h) => el("th", {}, h)))), tb));
+    el("thead", {}, el("tr", {}, ...[t("name"), t("email"), t("role"), t("last_seen")].map((h) => el("th", {}, h)))), tb));
   const staffBox = el("div");
   const msg = el("p", { class: "msg ok" });
   // Un seul bouton pour tout l'onglet : noms, rôles et fiches du personnel.
@@ -2161,6 +2161,7 @@ function viewTeam() {
     setTimeout(loadAll, 400);
   };
   const saveBtn = el("button", { class: "primary", onclick: saveAll }, t("save_all"));
+  const seenCells = {};
   sb.from("profiles").select("*").order("created_at").then(({ data }) => {
     state.profiles = data ?? [];
     for (const p of state.profiles) {
@@ -2169,8 +2170,17 @@ function viewTeam() {
         ...["admin", "associe", "gestionnaire", "menage", "en_attente"].map((r) => el("option", { value: r, selected: r === p.role }, t("r_" + r))));
       name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveAll(); } });
       rows.push({ p, name, sel });
-      tb.append(el("tr", {}, el("td", {}, name), el("td", {}, p.email || ""), el("td", {}, sel)));
+      const seen = el("td", {}, "…");
+      seenCells[p.id] = seen;
+      tb.append(el("tr", {}, el("td", {}, name), el("td", {}, p.email || ""), el("td", {}, sel), seen));
     }
+    // Dernière connexion : fonction réservée à l'admin (lit auth.users côté serveur).
+    sb.rpc("team_last_seen").then(({ data: seen, error }) => {
+      const at = Object.fromEntries((Array.isArray(seen) ? seen : []).map((r) => [r.id, r.last_sign_in_at]));
+      for (const [id, cell] of Object.entries(seenCells)) {
+        cell.textContent = error ? "–" : at[id] ? fmtDate(at[id], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : t("never_seen");
+      }
+    });
     staffBox.replaceChildren();
     for (const st of state.staff) { const f = staffForm(st); forms.push(f); staffBox.append(f); }
   });

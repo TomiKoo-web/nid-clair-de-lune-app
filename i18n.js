@@ -527,3 +527,7 @@ Object.assign(window.I18N.id, { monthly_compare_title: "Pendapatan bulanan: {y} 
 Object.assign(window.I18N.fr, { filter_status: "Statut", filter_all: "Tous", filter_all_cats: "Toutes les catégories", columns_title: "Colonnes affichées et ordre", move_up: "Monter", move_down: "Descendre", costs_confirmed_total: "Coûts confirmés", costs_todo_total: "Coûts restants à faire", costs_grand_total: "Total général (confirmé + à faire)" });
 Object.assign(window.I18N.en, { filter_status: "Status", filter_all: "All", filter_all_cats: "All categories", columns_title: "Visible columns and order", move_up: "Move up", move_down: "Move down", costs_confirmed_total: "Confirmed costs", costs_todo_total: "Costs left to do", costs_grand_total: "Grand total (confirmed + to do)" });
 Object.assign(window.I18N.id, { filter_status: "Status", filter_all: "Semua", filter_all_cats: "Semua kategori", columns_title: "Kolom yang tampil dan urutannya", move_up: "Naikkan", move_down: "Turunkan", costs_confirmed_total: "Biaya terkonfirmasi", costs_todo_total: "Biaya belum dilakukan", costs_grand_total: "Total keseluruhan (terkonfirmasi + belum)" });
+
+Object.assign(window.I18N.fr, { last_seen: "Dernière connexion", never_seen: "Jamais" });
+Object.assign(window.I18N.en, { last_seen: "Last sign-in", never_seen: "Never" });
+Object.assign(window.I18N.id, { last_seen: "Terakhir masuk", never_seen: "Belum pernah" });
