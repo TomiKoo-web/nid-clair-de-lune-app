@@ -1961,7 +1961,7 @@ function countrySection(year, platform) {
     if (r.is_block || r.status !== "Confirmée") continue;
     if (platform && r.platform !== platform) continue;
     // Par plateforme : les séjours sans pays connu forment une part « Inconnu ».
-    if (!/^[a-z]{2}$/i.test(r.booker_country || "")) { if (platform && (!year || +r.start_date.slice(0, 4) === year)) counts["?"] = (counts["?"] || 0) + 1; continue; }
+    if (!/^[a-z]{2}$/i.test(r.booker_country || "")) { if ((platform || r.platform !== "Direct") && (!year || +r.start_date.slice(0, 4) === year)) counts["?"] = (counts["?"] || 0) + 1; continue; }
     if (year && +r.start_date.slice(0, 4) !== year) continue;
     const c = r.booker_country.toLowerCase();
     counts[c] = (counts[c] || 0) + 1;
