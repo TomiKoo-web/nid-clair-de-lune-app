@@ -22,6 +22,8 @@ const t = (k, vars = {}) => {
 };
 const loc = () => t("locale");
 // Avis client dans la langue de l'appli (fr, en, id) ; à défaut, le texte d'origine.
+// Remarque d'un rapport de travail dans la langue de l'appli (traduction enregistrée) ; à défaut, le texte d'origine.
+const noteText = (x) => (x.notes_i18n || {})[loc().slice(0, 2)] || x.notes;
 const reviewText = (r) => (r.review_i18n || {})[loc().slice(0, 2)] || r.review;
 
 // ---------- Outils ----------
@@ -985,7 +987,9 @@ function viewWork() {
       el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
         x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
       items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
-      x.notes ? el("div", { class: "warn-text" }, "⚠ " + x.notes) : null,
+      x.notes ? el("div", { class: "warn-text" }, "⚠ " + noteText(x),
+        !(x.notes_i18n || {})[loc().slice(0, 2)] ? el("a", { class: "small", style: "margin-left:.5rem", target: "_blank", rel: "noopener noreferrer",
+          href: `https://translate.google.com/?sl=auto&tl=${loc().slice(0, 2)}&text=${encodeURIComponent(x.notes)}&op=translate` }, t("translate") + " ↗") : null) : null,
       (isFinance() || (x.staff_id === state.myStaffId && x.report_date >= addDays(todayStr, -7)))
         ? el("div", { class: "row" },
           el("button", { class: "ghost small", onclick: () => box.replaceChildren(el("h3", {}, t("edit_report_title")), workForm(x),
@@ -1076,7 +1080,7 @@ function workForm(editing) {
     const fd = new FormData(f);
     const kind = fd.get("kind") || "menage";
     const num = (k) => (fd.get(k) === "" || fd.get(k) == null ? null : +fd.get(k));
-    const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind, notes: fd.get("notes") || null,
+    const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind, notes: fd.get("notes") || null, notes_i18n: {},
       kitchen: [], reservation_id: null, task_id: kind === "menage" ? num("task_id") : null, report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
     if (kind === "checkin" && !num("reservation_id")) { msg.classList.remove("ok"); msg.textContent = t("checkin_needs_stay"); return; }
     if (kind === "menage") Object.assign(row, { villa_state: fd.get("villa_state") || null, cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor_m") });
