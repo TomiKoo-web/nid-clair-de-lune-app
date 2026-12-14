@@ -1972,10 +1972,14 @@ function countrySection(year, platform) {
   const box = el("section", { class: platform ? "country-in-card" : "card" }, platform ? el("h4", {}, title) : el("h3", {}, title));
   if (platform && !entries.some((e) => e[0] !== "?")) return null;
   if (!total) { if (platform) return null; box.append(el("p", { class: "muted" }, t("country_none"))); return box; }
-  const colors = ["#2e7d6b", "#d9822b", "#4a6fa5", "#b5485d", "#7c6bb0", "#8a9a2b", "#c25e9a", "#3b8ea5", "#9c6644", "#5f6b7a"];
+  const colors = ["#2e7d6b", "#d9822b", "#4a6fa5", "#b5485d", "#7c6bb0", "#8a9a2b", "#c25e9a", "#3b8ea5", "#9c6644", "#5f6b7a", "#e0b31b", "#1f5f8b", "#6aa84f", "#a64d79", "#45818e", "#cc4125"];
   const R = 80, C = 90;
   let a0 = -Math.PI / 2;
-  const colorOf = (code, i) => (code === "?" ? "#c8ccd2" : colors[i % colors.length]);
+  // Même couleur pour un pays dans tous les camemberts : rang du pays sur l'ensemble des séjours.
+  const rank = {};
+  for (const r of state.reservations) if (!r.is_block && r.status === "Confirmée" && /^[a-z]{2}$/i.test(r.booker_country || "")) { const c = r.booker_country.toLowerCase(); rank[c] = (rank[c] || 0) + 1; }
+  const order = Object.keys(rank).sort((a, b) => rank[b] - rank[a] || a.localeCompare(b));
+  const colorOf = (code) => (code === "?" ? "#c8ccd2" : colors[Math.max(0, order.indexOf(code)) % colors.length]);
   const slices = entries.map(([code, n], i) => {
     const color = colorOf(code, i);
     let shape;
@@ -1991,8 +1995,8 @@ function countrySection(year, platform) {
   const legend = entries.map(([code, n], i) => el("li", {},
     el("span", { class: "pie-sw", style: `background:${colorOf(code, i)}` }), code === "?" ? "❔ " + t("country_unknown") : flagOf(code) + " " + countryName(code),
     el("span", { class: "muted" }, ` · ${n} (${Math.round((n / total) * 100)} %)`)));
-  const pie = el("div", { class: "pie-wrap" });
-  pie.innerHTML = `<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="${title}">${slices.join("")}</svg>`;
+  const pie = el("div", { class: "pie-wrap" + (platform ? "" : " pie-big") });
+  pie.innerHTML = `<svg class="pie-svg" viewBox="0 0 180 180" role="img" aria-label="${title}">${slices.join("")}</svg>`;
   pie.append(el("ul", { class: "pie-legend" }, ...legend));
   box.append(pie);
   return box;
