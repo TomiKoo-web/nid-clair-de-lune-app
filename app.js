@@ -1958,22 +1958,26 @@ function monthlyCompareSection(y) {
 function countrySection(year, platform) {
   const counts = {};
   for (const r of state.reservations) {
-    if (!/^[a-z]{2}$/i.test(r.booker_country || "") || r.is_block || r.status !== "Confirmée") continue;
+    if (r.is_block || r.status !== "Confirmée") continue;
     if (platform && r.platform !== platform) continue;
+    // Par plateforme : les séjours sans pays connu forment une part « Inconnu ».
+    if (!/^[a-z]{2}$/i.test(r.booker_country || "")) { if (platform && (!year || +r.start_date.slice(0, 4) === year)) counts["?"] = (counts["?"] || 0) + 1; continue; }
     if (year && +r.start_date.slice(0, 4) !== year) continue;
     const c = r.booker_country.toLowerCase();
     counts[c] = (counts[c] || 0) + 1;
   }
-  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const entries = Object.entries(counts).sort((a, b) => (a[0] === "?") - (b[0] === "?") || b[1] - a[1]);
   const total = entries.reduce((a, e) => a + e[1], 0);
   const title = platform ? t("country_title_p") : t("country_title");
   const box = el("section", { class: platform ? "country-in-card" : "card" }, platform ? el("h4", {}, title) : el("h3", {}, title));
+  if (platform && !entries.some((e) => e[0] !== "?")) return null;
   if (!total) { if (platform) return null; box.append(el("p", { class: "muted" }, t("country_none"))); return box; }
   const colors = ["#2e7d6b", "#d9822b", "#4a6fa5", "#b5485d", "#7c6bb0", "#8a9a2b", "#c25e9a", "#3b8ea5", "#9c6644", "#5f6b7a"];
   const R = 80, C = 90;
   let a0 = -Math.PI / 2;
+  const colorOf = (code, i) => (code === "?" ? "#c8ccd2" : colors[i % colors.length]);
   const slices = entries.map(([code, n], i) => {
-    const color = colors[i % colors.length];
+    const color = colorOf(code, i);
     let shape;
     if (entries.length === 1) shape = `<circle cx="${C}" cy="${C}" r="${R}" fill="${color}"/>`;
     else {
@@ -1985,7 +1989,7 @@ function countrySection(year, platform) {
     return shape;
   });
   const legend = entries.map(([code, n], i) => el("li", {},
-    el("span", { class: "pie-sw", style: `background:${colors[i % colors.length]}` }), flagOf(code) + " " + countryName(code),
+    el("span", { class: "pie-sw", style: `background:${colorOf(code, i)}` }), code === "?" ? "❔ " + t("country_unknown") : flagOf(code) + " " + countryName(code),
     el("span", { class: "muted" }, ` · ${n} (${Math.round((n / total) * 100)} %)`)));
   const pie = el("div", { class: "pie-wrap" });
   pie.innerHTML = `<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="${title}">${slices.join("")}</svg>`;

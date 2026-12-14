@@ -572,3 +572,4 @@ Object.assign(window.I18N.id, { tax_estimate_note: "Tarif × pendapatan menginap
 Object.assign(window.I18N.fr, { country_title: "Pays des voyageurs (toutes plateformes)", country_title_p: "Pays des voyageurs (depuis le début)" });
 Object.assign(window.I18N.en, { country_title: "Guest countries (all platforms)", country_title_p: "Guest countries (all time)" });
 Object.assign(window.I18N.id, { country_title: "Negara tamu (semua platform)", country_title_p: "Negara tamu (sejak awal)" });
+Object.assign(window.I18N.fr, { country_unknown: "Inconnu" }); Object.assign(window.I18N.en, { country_unknown: "Unknown" }); Object.assign(window.I18N.id, { country_unknown: "Tidak diketahui" });
