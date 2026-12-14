@@ -677,7 +677,8 @@ const VS = ["tres_propre", "peu_sale", "sale", "tres_sale"];
 const GM = ["discret", "sympa", "froid", "agace", "desagreable"];
 const BEDS = ["lit", "sofabed", "matelas", "lit_bebe"];
 const CLEAN = ["room", "living", "kitchen", "bathroom"];
-const OUT = ["terrasse", "vitres"];                       // ménage : extérieur (l'arrosage a son propre type)
+const KITCHEN = ["oeufs", "pain", "cafe", "the", "confiture", "indomie", "energen", "water_dispenser", "water_supply"]; // check-in : cuisine prête
+const OUT = ["terrasse", "terrasse_arriere", "vitres"];                       // ménage : extérieur (l'arrosage a son propre type)
 const WATER = ["gazon", "arbres", "fleurs", "terrasse", "balcon_haut", "terrasse_arriere", "sdb"];
 const KINDS = ["menage", "checkin", "arrosage", "autre"];
 const KIND_ICON = { menage: "🧹", checkin: "🔑", arrosage: "💧", autre: "🔧" };
@@ -878,6 +879,53 @@ function viewSalary() {
   }
   return wrap;
 }
+// ---------- Demandes de travail (créées par l'admin ou l'associé, affectées à une personne) ----------
+const taskDone = (x) => state.reports.some((w) => w.task_id === x.id);
+const taskDoneBy = (x) => staffName(state.reports.find((w) => w.task_id === x.id)?.staff_id);
+function taskRow(x, withActions) {
+  return el("div", { class: "stay static" },
+    el("span", { class: "bar", style: "background:#2e7d6b" }),
+    el("div", {}, el("div", { class: "who" }, `${KIND_ICON[x.kind]} ${t("k_" + x.kind)} · ${fmtDate(x.task_date)}`),
+      el("div", { class: "muted small" }, [x.staff_id ? "👤 " + (staffName(x.staff_id) || "?") : t("task_unassigned"), x.note].filter(Boolean).join(" · "))),
+    el("div", { class: "right" },
+      taskDone(x) ? el("span", { class: "badge ok" }, t("done_by", { n: taskDoneBy(x) || "?" })) : el("span", { class: "badge warn" }, t("todo")),
+      withActions && !taskDone(x) ? el("button", { class: "ghost small", onclick: async () => {
+        if (!confirm(t("task_delete_confirm"))) return;
+        const { error } = await sb.from("work_tasks").delete().eq("id", x.id);
+        if (error) alert(t("refused", { e: error.message })); else loadAll();
+      } }, "🗑 " + t("delete")) : null));
+}
+function tasksSection() {
+  const box = el("div", {});
+  const open = state.tasks.filter((x) => !taskDone(x)).sort((a, b) => a.task_date.localeCompare(b.task_date));
+  const done = state.tasks.filter(taskDone).sort((a, b) => b.task_date.localeCompare(a.task_date)).slice(0, 10);
+  if (isFinance()) {
+    const f = el("form", { class: "card form" }, el("h3", {}, t("task_new")), el("div", { class: "grid" },
+      el("label", {}, t("date"), el("input", { type: "date", name: "task_date", value: todayStr, required: true })),
+      el("label", {}, t("task_kind"), el("select", { name: "kind" }, ...["menage", "arrosage", "autre"].map((k) => el("option", { value: k }, KIND_ICON[k] + " " + t("k_" + k))))),
+      el("label", {}, t("staff"), el("select", { name: "staff_id" }, el("option", { value: "" }, t("task_unassigned")),
+        ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name))))),
+      el("label", {}, t("task_note"), el("textarea", { name: "note", rows: 2, maxlength: 500 })));
+    const msg = el("p", { class: "msg" });
+    f.append(msg, el("button", { class: "primary", type: "submit" }, "+ " + t("task_create")));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const row = { task_date: f.task_date.value, kind: f.kind.value, staff_id: f.staff_id.value ? +f.staff_id.value : null, note: f.note.value.trim() || null };
+      const { error } = await sb.from("work_tasks").insert(row);
+      msg.classList.toggle("ok", !error);
+      msg.textContent = error ? t("refused", { e: error.message }) : t("task_created");
+      if (!error) setTimeout(loadAll, 400);
+    });
+    box.append(f);
+  }
+  const mine = isMenage() ? open.filter((x) => !x.staff_id || x.staff_id === state.myStaffId) : open;
+  box.append(el("h3", {}, isMenage() ? t("my_tasks") : t("tasks_title")));
+  box.append(el("div", { class: "stay-list" }, ...(mine.length ? mine.map((x) => taskRow(x, isFinance())) : [el("p", { class: "muted" }, t("task_none"))])));
+  const doneMine = isMenage() ? done.filter((x) => x.staff_id === state.myStaffId) : done;
+  if (doneMine.length) box.append(el("h3", {}, t("tasks_done")), el("div", { class: "stay-list" }, ...doneMine.map((x) => taskRow(x, false))));
+  return box;
+}
+
 function viewWork() {
   const wrap = el("section", { class: "tab" });
   wrap.append(el("h2", {}, t("work_title")));
@@ -889,7 +937,8 @@ function viewWork() {
     const mine = (state.board || []).find((b) => b.staff_id === state.myStaffId);
     wrap.append(el("div", { class: "kpis" }, kpi(t("jobs_this_month"), n, monthName(now.getFullYear(), now.getMonth())), miniBadge(mine)));
   }
-  // Séjours à venir : l'admin/associé affecte ; le ménage ne voit que les siens.
+  wrap.append(tasksSection());
+  // Séjours à venir (check-in) : l'admin/associé affecte ; le ménage ne voit que les siens.
   // Un séjour dont le travail est déclaré quitte la liste à venir et passe dans « Précédentes ».
   const mine = (r) => r.status !== "Annulée" && !r.is_block && (!isMenage() || hasStaff(r, state.myStaffId));
   const upcoming = state.reservations.filter((r) => mine(r) && r.end_date >= addDays(todayStr, -2) && !doneFor(r))
@@ -930,7 +979,7 @@ function viewWork() {
     const res = state.reservations.find((r) => r.id === x.reservation_id);
     const k = x.kind || "menage";
     const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
-      : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
+      : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.kitchen || []).map((v) => t("kp_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
     const box = el("div", { class: "report-box" }); wrap.append(box);
     box.append(el("div", { class: "card small report" },
       el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`), res ? ` · ${res.guest_name || res.platform}` : "",
@@ -955,11 +1004,12 @@ function prefillReport(f, x) {
   const k = x.kind || "menage";
   f.querySelectorAll('input[name="kind"]').forEach((i) => { i.checked = i.value === k; });
   set("report_date", x.report_date); set("report_time", x.report_time); set("staff_id", x.staff_id);
-  set("reservation_id", x.reservation_id ?? ""); set("adults", x.adults); set("children", x.children); set("notes", x.notes);
+  set("reservation_id", x.reservation_id ?? ""); set("task_id", x.task_id ?? ""); set("adults", x.adults); set("children", x.children); set("notes", x.notes);
   if (k === "menage") { radio("villa_state", x.villa_state); radio("guest_mood_m", x.guest_mood);
-    check("beds", x.beds); check("cleaning", x.cleaning); check("outdoor_m", x.outdoor); }
+    check("cleaning", x.cleaning); check("outdoor_m", x.outdoor); }
   if (k === "checkin") radio("guest_mood_c", x.guest_mood);
   if (k === "arrosage") { check("water", x.outdoor); const p = f.querySelector('input[name="prune"]'); if (p) p.checked = (x.outdoor || []).includes("taille"); }
+  check("beds", x.beds); check("kitchen", x.kitchen);
 }
 
 // « Travail accompli » : 4 types, chacun avec ses propres champs.
@@ -975,26 +1025,29 @@ function workForm(editing) {
   const staySel = (name) => el("select", { name }, el("option", { value: "" }, t("none_stay")),
     ...stays.map((r) => el("option", { value: r.id }, `${r.guest_name || t("unknown_name_short", { p: r.platform })} (${fmtDate(r.start_date)} → ${fmtDate(r.end_date)})`)));
   const sec = (k, ...children) => el("div", { class: "kind-sec", "data-k": k }, ...children);
+  // Demandes de travail ouvertes (ménage, arrosage, autre) : le rapport s'y rattache.
+  const tasksOpen = state.tasks.filter((x) => (!taskDone(x) || (editing && x.id === editing.task_id)) && (!isMenage() || !x.staff_id || x.staff_id === state.myStaffId))
+    .sort((a, b) => a.task_date.localeCompare(b.task_date));
+  const taskSel = el("select", { name: "task_id" }, el("option", { value: "" }, t("task_none_link")),
+    ...tasksOpen.map((x) => el("option", { value: x.id, "data-kind": x.kind, "data-staff": x.staff_id || "" },
+      `${KIND_ICON[x.kind]} ${fmtDate(x.task_date)}${x.staff_id ? " · " + (staffName(x.staff_id) || "") : ""}${x.note ? " · " + x.note.slice(0, 40) : ""}`)));
   const kindBox = el("div", { class: "checks kind-pick" }, ...KINDS.map((k) => el("label", { class: "chip check big-chip" },
     el("input", { type: "radio", name: "kind", value: k, checked: k === "menage", onchange: () => toggle() }), KIND_ICON[k] + " " + t("k_" + k))));
   f.append(el("h3", {}, t("report_today")), kindBox,
     el("div", { class: "grid" },
       el("label", {}, t("date"), el("input", { type: "date", name: "report_date", value: todayStr, required: true })),
-      sec("arrosage checkin", el("label", {}, t("time"), el("input", { type: "time", name: "report_time" }))),
+      sec("arrosage", el("label", {}, t("time"), el("input", { type: "time", name: "report_time" }))),
       isMenage() ? el("input", { type: "hidden", name: "staff_id", value: state.myStaffId }) :
         el("label", {}, t("staff"), el("select", { name: "staff_id", required: true }, ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name)))),
-      sec("menage checkin", el("label", {}, t("stay"), staySel("reservation_id")))),
+      sec("checkin", el("label", {}, t("stay"), staySel("reservation_id"))),
+      sec("menage arrosage autre", el("label", {}, t("task_link"), taskSel))),
     // Ménage
     sec("menage", el("h4", {}, t("villa_state")), radio("villa_state", VS, "vs_"),
-      el("h4", {}, t("beds")), check("beds", BEDS, "b_"),
       el("h4", {}, t("cleaning")), check("cleaning", CLEAN, "c_"),
-      el("h4", {}, t("outdoor")), check("outdoor_m", OUT, "o_"),
-      el("h4", {}, t("guest_mood")), radio("guest_mood_m", GM, "gm_")),
-    // Check-in
-    sec("checkin", el("div", { class: "grid" },
-        el("label", {}, t("adults"), el("input", { type: "number", name: "adults", min: 0, max: 30, inputmode: "numeric" })),
-        el("label", {}, t("children"), el("input", { type: "number", name: "children", min: 0, max: 30, inputmode: "numeric" }))),
-      el("h4", {}, t("travellers")), radio("guest_mood_c", GM, "gm_")),
+      el("h4", {}, t("outdoor")), check("outdoor_m", OUT, "o_")),
+    // Check-in : préparation de la villa avant l'arrivée des voyageurs
+    sec("checkin", el("h4", {}, t("beds")), check("beds", BEDS, "b_"), el("h4", {}, t("kitchen_prep")), check("kitchen", KITCHEN, "kp_"),
+      el("h4", {}, t("travellers_opt")), radio("guest_mood_c", GM, "gm_")),
     // Arrosage
     sec("arrosage", el("h4", {}, t("watered_zones")), check("water", WATER, "w_"),
       el("h4", {}, "+ " + t("extra_work")), el("div", { class: "checks" },
@@ -1004,10 +1057,19 @@ function workForm(editing) {
   const toggle = () => {
     const k = f.querySelector("input[name=kind]:checked")?.value || "menage";
     f.querySelectorAll(".kind-sec").forEach((n) => (n.hidden = !n.dataset.k.split(" ").includes(k)));
+    // Ne proposer que les demandes du type choisi ; présélectionner la plus ancienne pour la personne.
+    const who = String(f.staff_id?.value || "");
+    taskSel.querySelectorAll("option[data-kind]").forEach((o) => (o.hidden = o.dataset.kind !== k));
+    const cur = taskSel.selectedOptions[0];
+    if (cur && cur.dataset.kind && cur.dataset.kind !== k) taskSel.value = "";
+    if (!taskSel.value && !editing) {
+      const first = [...taskSel.querySelectorAll("option[data-kind]")].find((o) => o.dataset.kind === k && (!o.dataset.staff || o.dataset.staff === who));
+      if (first) taskSel.value = first.value;
+    }
     f.querySelector(".notes-label").textContent = t(NOTE_HINT[k]);
   };
   if (editing) prefillReport(f, editing);
-  setTimeout(toggle);
+  setTimeout(() => { toggle(); f.staff_id?.addEventListener?.("change", () => { if (!editing) taskSel.value = ""; toggle(); }); });
   const msg = el("p", { class: "msg" });
   f.append(msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
   f.addEventListener("submit", async (e) => {
@@ -1016,18 +1078,18 @@ function workForm(editing) {
     const kind = fd.get("kind") || "menage";
     const num = (k) => (fd.get(k) === "" || fd.get(k) == null ? null : +fd.get(k));
     const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind, notes: fd.get("notes") || null,
-      reservation_id: null, report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
-    if (kind === "menage") Object.assign(row, { reservation_id: num("reservation_id"), villa_state: fd.get("villa_state") || null,
-      guest_mood: fd.get("guest_mood_m") || null, beds: fd.getAll("beds"), cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor_m") });
-    if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), report_time: fd.get("report_time") || null,
-      adults: num("adults"), children: num("children"), guest_mood: fd.get("guest_mood_c") || null });
+      kitchen: [], reservation_id: null, task_id: kind === "checkin" ? null : num("task_id"), report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
+    if (kind === "checkin" && !num("reservation_id")) { msg.classList.remove("ok"); msg.textContent = t("checkin_needs_stay"); return; }
+    if (kind === "menage") Object.assign(row, { villa_state: fd.get("villa_state") || null, cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor_m") });
+    if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), beds: fd.getAll("beds"), kitchen: fd.getAll("kitchen"), guest_mood: fd.get("guest_mood_c") || null });
     if (kind === "arrosage") Object.assign(row, { report_time: fd.get("report_time") || null, outdoor: [...fd.getAll("water"), ...fd.getAll("prune")] });
     // Une déclaration par séjour et par type (ou par personne, date et type sans séjour) : on met à jour si elle existe, sinon on crée.
     let target = editing ? editing.id : null;
     if (!target) {
       let q = sb.from("work_reports").select("id").eq("kind", kind);
       q = row.reservation_id ? q.eq("reservation_id", row.reservation_id)
-        : q.eq("staff_id", row.staff_id).eq("report_date", row.report_date).is("reservation_id", null);
+        : row.task_id ? q.eq("task_id", row.task_id)
+        : q.eq("staff_id", row.staff_id).eq("report_date", row.report_date).is("reservation_id", null).is("task_id", null);
       const { data: found } = await q;
       target = found?.[0]?.id || null;
     }
