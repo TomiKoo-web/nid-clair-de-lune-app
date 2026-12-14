@@ -1968,7 +1968,7 @@ function countrySection(year, platform) {
   }
   const entries = Object.entries(counts).sort((a, b) => (a[0] === "?") - (b[0] === "?") || b[1] - a[1]);
   const total = entries.reduce((a, e) => a + e[1], 0);
-  const title = platform ? t("country_title_p") : t("country_title");
+  const title = platform ? t("country_title_p") : year ? t("country_title_y", { y: year }) : t("country_title");
   const box = el("section", { class: platform ? "country-in-card" : "card" }, platform ? el("h4", {}, title) : el("h3", {}, title));
   if (platform && !entries.some((e) => e[0] !== "?")) return null;
   if (!total) { if (platform) return null; box.append(el("p", { class: "muted" }, t("country_none"))); return box; }
@@ -2088,7 +2088,8 @@ function viewStats() {
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
   if (!all) wrap.append(monthlyCompareSection(y));
-  wrap.append(countrySection(all ? null : y));
+  if (!all) wrap.append(countrySection(y));
+  wrap.append(countrySection(null));
   wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));
   wrap.append(foldSection("gmb", t("gmb_title"), gmbSection(all ? null : y)));
   return wrap;
