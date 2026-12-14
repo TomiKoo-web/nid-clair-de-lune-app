@@ -1243,7 +1243,8 @@ function viewRevenue() {
   const commTb = el("tbody");
   for (const p of PLATFORMS.filter((p) => p !== "Direct")) {
     const v = rows.reduce((a, r) => (r.comm[p] == null ? a : (a ?? 0) + r.comm[p]), null);
-    const rev = rows.reduce((a, r) => a + r.by[p], 0);
+    // Le taux se calcule seulement sur les séjours dont la commission est connue (sinon il est sous-estimé).
+    const rev = rows.reduce((a, r) => a + (r.commBase ? r.commBase[p] : r.by[p]), 0);
     commTb.append(el("tr", {}, el("td", {}, platformChip(p, false)), el("td", {}, v == null ? t("comm_na") : fmtIDR(v)),
       el("td", {}, v != null && rev ? fmtPct(v / (rev + v)) : "")));
   }

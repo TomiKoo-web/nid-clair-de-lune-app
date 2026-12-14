@@ -93,19 +93,21 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     const icalOnly = items.filter((i) => i.kind === "ical" && !i.block && i.start.startsWith(prefix));
     const by = Object.fromEntries(PLATFORMS.map((p) => [p, 0]));
     const comm = Object.fromEntries(PLATFORMS.map((p) => [p, null]));
+    const commBase = Object.fromEntries(PLATFORMS.map((p) => [p, 0])); // revenus des séjours dont la commission est connue
+
     let eur = 0, idrWithRate = 0;
     for (const r of res) {
       const f = finances.get(r.id);
       if (r.platform === "Booking.com" || !f?.payout_idr) continue;
       by[r.platform] += +f.payout_idr;
       if (f.fx_eur_idr) { eur += +f.payout_idr / +f.fx_eur_idr; idrWithRate += +f.payout_idr; }
-      if (f.commission_idr != null) comm[r.platform] = (comm[r.platform] || 0) + +f.commission_idr;
+      if (f.commission_idr != null) { comm[r.platform] = (comm[r.platform] || 0) + +f.commission_idr; commBase[r.platform] += +f.payout_idr; }
     }
     const inv = invoices.find((x) => x.month.startsWith(prefix));
     if (inv) {
       const bk = (+inv.sales_idr || 0) - (+inv.fees_idr || 0);
       by["Booking.com"] += bk;
-      comm["Booking.com"] = +inv.fees_idr || 0;
+      comm["Booking.com"] = +inv.fees_idr || 0; commBase["Booking.com"] = bk;
       if (inv.fx_eur_idr) { eur += bk / +inv.fx_eur_idr; idrWithRate += bk; }
     }
     const totalIdr = PLATFORMS.reduce((a, p) => a + by[p], 0);
@@ -137,7 +139,7 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr;
     const netIdr = totalIdr - chargesIdr - taxIdr;
     rows.push({ month: mo, stays: nStays, nights: occ.months[mo].nights, occ: occ.months[mo].pct,
-      by, comm, totalIdr, eur, rate, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, expensesIdr, elecIdr, internetIdr,
+      by, comm, commBase, totalIdr, eur, rate, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, expensesIdr, elecIdr, internetIdr,
       taxIdr, chargesIdr, netIdr, netEur: rate ? netIdr / rate : 0 });
   }
   return { rows, occupancyYear: occ.year };
