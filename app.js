@@ -902,7 +902,6 @@ function tasksSection() {
   if (isFinance()) {
     const f = el("form", { class: "card form" }, el("h3", {}, t("task_new")), el("div", { class: "grid" },
       el("label", {}, t("date"), el("input", { type: "date", name: "task_date", value: todayStr, required: true })),
-      el("label", {}, t("task_kind"), el("select", { name: "kind" }, ...["menage", "arrosage", "autre"].map((k) => el("option", { value: k }, KIND_ICON[k] + " " + t("k_" + k))))),
       el("label", {}, t("staff"), el("select", { name: "staff_id" }, el("option", { value: "" }, t("task_unassigned")),
         ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name))))),
       el("label", {}, t("task_note"), el("textarea", { name: "note", rows: 2, maxlength: 500 })));
@@ -910,7 +909,7 @@ function tasksSection() {
     f.append(msg, el("button", { class: "primary", type: "submit" }, "+ " + t("task_create")));
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const row = { task_date: f.task_date.value, kind: f.kind.value, staff_id: f.staff_id.value ? +f.staff_id.value : null, note: f.note.value.trim() || null };
+      const row = { task_date: f.task_date.value, kind: "menage", staff_id: f.staff_id.value ? +f.staff_id.value : null, note: f.note.value.trim() || null };
       const { error } = await sb.from("work_tasks").insert(row);
       msg.classList.toggle("ok", !error);
       msg.textContent = error ? t("refused", { e: error.message }) : t("task_created");
@@ -1026,7 +1025,7 @@ function workForm(editing) {
     ...stays.map((r) => el("option", { value: r.id }, `${r.guest_name || t("unknown_name_short", { p: r.platform })} (${fmtDate(r.start_date)} → ${fmtDate(r.end_date)})`)));
   const sec = (k, ...children) => el("div", { class: "kind-sec", "data-k": k }, ...children);
   // Demandes de travail ouvertes (ménage, arrosage, autre) : le rapport s'y rattache.
-  const tasksOpen = state.tasks.filter((x) => (!taskDone(x) || (editing && x.id === editing.task_id)) && (!isMenage() || !x.staff_id || x.staff_id === state.myStaffId))
+  const tasksOpen = state.tasks.filter((x) => x.kind === "menage" && (!taskDone(x) || (editing && x.id === editing.task_id)) && (!isMenage() || !x.staff_id || x.staff_id === state.myStaffId))
     .sort((a, b) => a.task_date.localeCompare(b.task_date));
   const taskSel = el("select", { name: "task_id" }, el("option", { value: "" }, t("task_none_link")),
     ...tasksOpen.map((x) => el("option", { value: x.id, "data-kind": x.kind, "data-staff": x.staff_id || "" },
@@ -1040,7 +1039,7 @@ function workForm(editing) {
       isMenage() ? el("input", { type: "hidden", name: "staff_id", value: state.myStaffId }) :
         el("label", {}, t("staff"), el("select", { name: "staff_id", required: true }, ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name)))),
       sec("checkin", el("label", {}, t("stay"), staySel("reservation_id"))),
-      sec("menage arrosage autre", el("label", {}, t("task_link"), taskSel))),
+      sec("menage", el("label", {}, t("task_link"), taskSel))),
     // Ménage
     sec("menage", el("h4", {}, t("villa_state")), radio("villa_state", VS, "vs_"),
       el("h4", {}, t("cleaning")), check("cleaning", CLEAN, "c_"),
@@ -1078,7 +1077,7 @@ function workForm(editing) {
     const kind = fd.get("kind") || "menage";
     const num = (k) => (fd.get(k) === "" || fd.get(k) == null ? null : +fd.get(k));
     const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind, notes: fd.get("notes") || null,
-      kitchen: [], reservation_id: null, task_id: kind === "checkin" ? null : num("task_id"), report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
+      kitchen: [], reservation_id: null, task_id: kind === "menage" ? num("task_id") : null, report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
     if (kind === "checkin" && !num("reservation_id")) { msg.classList.remove("ok"); msg.textContent = t("checkin_needs_stay"); return; }
     if (kind === "menage") Object.assign(row, { villa_state: fd.get("villa_state") || null, cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor_m") });
     if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), beds: fd.getAll("beds"), kitchen: fd.getAll("kitchen"), guest_mood: fd.get("guest_mood_c") || null });
