@@ -1350,6 +1350,16 @@ function viewCharges() {
       el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...visible.map((c) => el("th", {}, c.h)))), tb)));
   if (y === curY) wrap.append(el("button", { class: "link history-toggle", onclick: () => { state.chgAll = !state.chgAll; renderAll(); } },
     state.chgAll ? "▴ " + t("hide_history") : "▾ " + t("show_history")));
+  // Estimation de l'impôt : taux saisi en bas (Hypothèses), appliqué au revenu brut du mois.
+  const pct = +state.settings.tax_rate_pct || 0;
+  const taxEur = (r) => (r.rate ? r.taxIdr / r.rate : 0);
+  const lastTwo = rows.filter((r) => (y === curY ? r.month === curM || r.month === curM - 1 : r.month >= 10)).reverse();
+  const yearIdr = rows.reduce((a, r) => a + r.taxIdr, 0), yearEur = rows.reduce((a, r) => a + taxEur(r), 0);
+  wrap.append(el("h3", {}, t("tax_estimate_title", { p: pct })),
+    pct ? el("div", { class: "kpis" },
+      ...lastTwo.map((r) => kpi(monthName(y, r.month), fmtIDR(r.taxIdr), fmtEUR(taxEur(r)))),
+      kpi(t("tax_year", { y }), fmtIDR(yearIdr), fmtEUR(yearEur))) : el("p", { class: "muted small" }, t("tax_no_rate")),
+    el("p", { class: "muted small" }, t("tax_estimate_note")));
   wrap.append(chargesSettings(staff));
   return wrap;
 }
