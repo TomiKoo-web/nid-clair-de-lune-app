@@ -560,3 +560,6 @@ Object.assign(window.I18N.id, { task_new: "Permintaan kerja baru", tasks_title: 
 Object.assign(window.I18N.fr, { b_chaise_bebe: "Chaise bébé" }); Object.assign(window.I18N.en, { b_chaise_bebe: "High chair" }); Object.assign(window.I18N.id, { b_chaise_bebe: "Kursi makan bayi" });
 Object.assign(window.I18N.fr, { kitchen_prep: "Cuisine" }); Object.assign(window.I18N.en, { kitchen_prep: "Kitchen" }); Object.assign(window.I18N.id, { kitchen_prep: "Dapur" });
 Object.assign(window.I18N.fr, { to_prepare: "À préparer" }); Object.assign(window.I18N.en, { to_prepare: "To prepare" }); Object.assign(window.I18N.id, { to_prepare: "Perlu disiapkan" });
+Object.assign(window.I18N.fr, { daily_quick: ["Produits ménagers", "Œufs", "Café", "Lait", "Pain", "Eau", "Fruits", "Indomie", "Energen", "Confiture", "Autre"] });
+Object.assign(window.I18N.en, { daily_quick: ["Cleaning products", "Eggs", "Coffee", "Milk", "Bread", "Water", "Fruit", "Indomie", "Energen", "Jam", "Other"] });
+Object.assign(window.I18N.id, { daily_quick: ["Sabun & pembersih", "Telur", "Kopi", "Susu", "Roti", "Air galon", "Buah", "Indomie", "Energen", "Selai", "Lainnya"] });
