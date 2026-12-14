@@ -569,3 +569,6 @@ Object.assign(window.I18N.id, { tax_estimate_title: "Perkiraan pajak ({p}% dari 
 Object.assign(window.I18N.fr, { tax_estimate_note: "Calcul : taux × revenus des séjours du mois (versements reçus des plateformes, par mois d'arrivée). Les mois à venir ne comptent que les séjours déjà enregistrés." });
 Object.assign(window.I18N.en, { tax_estimate_note: "Rate × the month's stay revenue (payouts from platforms, by arrival month). Future months only count stays already recorded." });
 Object.assign(window.I18N.id, { tax_estimate_note: "Tarif × pendapatan menginap bulan itu (pembayaran dari platform, berdasarkan bulan check-in)." });
+Object.assign(window.I18N.fr, { country_title: "Pays des voyageurs (toutes plateformes)", country_title_p: "Pays des voyageurs (depuis le début)" });
+Object.assign(window.I18N.en, { country_title: "Guest countries (all platforms)", country_title_p: "Guest countries (all time)" });
+Object.assign(window.I18N.id, { country_title: "Negara tamu (semua platform)", country_title_p: "Negara tamu (sejak awal)" });
