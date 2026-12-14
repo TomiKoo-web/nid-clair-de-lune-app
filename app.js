@@ -1927,9 +1927,10 @@ function monthlyCompareSection(y) {
   const today = new Date();
   const lastM = y === today.getFullYear() ? today.getMonth() : y < today.getFullYear() ? 11 : -1;
   const max = Math.max(1, ...cur.map((r, i) => (i <= lastM ? r.eur || 0 : 0)), ...prev.map((r) => r.eur || 0));
-  const W = 640, H = 240, P = 8, gw = (W - 2 * P) / 12, bw = gw * 0.36, base = H - 26;
+  const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, gw = (W - 2 * P) / 12, bw = gw * 0.36, base = H - 26;
   const hOf = (v) => (base - 10) * (v / max);
   const mName = (m) => new Date(2026, m, 1).toLocaleDateString(loc(), { month: "short" });
+  const mLab = (m) => (small ? new Date(2026, m, 1).toLocaleDateString(loc(), { month: "narrow" }) : mName(m));
   const colCur = "#2e7d6b", colPrev = "#9aa5b1";
   let bars = "";
   for (let m = 0; m < 12; m++) {
@@ -1937,7 +1938,7 @@ function monthlyCompareSection(y) {
     const pv = prev[m].eur || 0, cv = m <= lastM ? cur[m].eur || 0 : 0;
     bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(pv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(pv).toFixed(1)}" fill="${colPrev}"><title>${y - 1} · ${mName(m)} : ${fmtEUR(pv)}</title></rect>`;
     bars += `<rect x="${(x0 + bw + 2).toFixed(1)}" y="${(base - hOf(cv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(cv).toFixed(1)}" fill="${colCur}"><title>${y} · ${mName(m)} : ${fmtEUR(cv)}</title></rect>`;
-    bars += `<text x="${(x0 + bw + 1).toFixed(1)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor">${mName(m)}</text>`;
+    bars += `<text x="${(x0 + bw + 1).toFixed(1)}" y="${H - 8}" font-size="${small ? 10 : 11}" text-anchor="middle" fill="currentColor">${mLab(m)}</text>`;
   }
   const sumTo = (rows, last) => rows.slice(0, Math.max(last, 0) + 1).reduce((a, r) => a + (r.eur || 0), 0);
   const totCur = sumTo(cur, lastM), totPrev = sumTo(prev, lastM < 0 ? 11 : lastM);
