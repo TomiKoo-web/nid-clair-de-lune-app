@@ -558,3 +558,4 @@ Object.assign(window.I18N.fr, { task_new: "Nouvelle demande de travail", tasks_t
 Object.assign(window.I18N.en, { task_new: "New work request", tasks_title: "Open work requests", my_tasks: "My work requests", tasks_done: "Completed work requests", task_link: "Work request", task_delete_confirm: "Delete this work request?" });
 Object.assign(window.I18N.id, { task_new: "Permintaan kerja baru", tasks_title: "Permintaan kerja aktif", my_tasks: "Permintaan kerja saya", tasks_done: "Permintaan kerja selesai", task_link: "Permintaan kerja", task_delete_confirm: "Hapus permintaan kerja ini?" });
 Object.assign(window.I18N.fr, { b_chaise_bebe: "Chaise bébé" }); Object.assign(window.I18N.en, { b_chaise_bebe: "High chair" }); Object.assign(window.I18N.id, { b_chaise_bebe: "Kursi makan bayi" });
+Object.assign(window.I18N.fr, { kitchen_prep: "Cuisine" }); Object.assign(window.I18N.en, { kitchen_prep: "Kitchen" }); Object.assign(window.I18N.id, { kitchen_prep: "Dapur" });
