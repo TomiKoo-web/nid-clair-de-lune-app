@@ -1987,7 +1987,9 @@ function countrySection(year, platform) {
     // Un seul camembert : flèches pour passer de « global » à l'année en cours, puis aux années précédentes.
     const years = state.reservations.filter((r) => !r.is_block && r.start_date).map((r) => +r.start_date.slice(0, 4));
     const minY = Math.min(curY, ...years);
-    const opts = [null]; for (let yy = Math.max(curY, ...years); yy >= minY; yy--) opts.push(yy);
+    // Ordre : années passées à gauche, « global » au centre (par défaut), années suivantes à droite.
+    const opts = []; for (let yy = minY; yy <= curY; yy++) opts.push(yy);
+    opts.push(null); for (let yy = curY + 1; yy <= Math.max(curY + 1, ...years); yy++) opts.push(yy);
     const idx = Math.max(0, opts.indexOf(year || null));
     const go = (d) => { state.countryYear = opts[idx + d]; box.replaceWith(countrySection(state.countryYear)); };
     head = el("div", { class: "year-nav" },
