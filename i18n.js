@@ -586,3 +586,6 @@ Object.assign(window.I18N.id, { gross_h: "Kotor", net_h: "Bersih" });
 Object.assign(window.I18N.fr, { country_heading: "Pays des voyageurs", country_since_start: "Depuis le début", country_cur_year: "Année en cours ({y})" });
 Object.assign(window.I18N.en, { country_heading: "Guest countries", country_since_start: "Since the beginning", country_cur_year: "Current year ({y})" });
 Object.assign(window.I18N.id, { country_heading: "Negara tamu", country_since_start: "Sejak awal", country_cur_year: "Tahun ini ({y})" });
+Object.assign(window.I18N.fr, { total_both: "Total (IDR et EUR)" });
+Object.assign(window.I18N.en, { total_both: "Total (IDR and EUR)" });
+Object.assign(window.I18N.id, { total_both: "Total (IDR dan EUR)" });

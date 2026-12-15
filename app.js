@@ -1231,15 +1231,25 @@ function viewRevenue() {
   });
   const tb = el("tbody");
   for (const r of shown) tb.append(el("tr", {}, el("td", {}, monthName(y, r.month)),
-    ...visible.map((c) => c.v2 ? el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))))
-      : (() => { const v = c.f(c.v(r)); return el("td", {}, c.b ? el("b", {}, v) : v); })())));
+    ...visible.map((c) => {
+      if (c.v2) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))));
+      const raw = +c.v(r) || 0;
+      // Colonnes en IDR : on ajoute l'équivalent en euros (taux du mois).
+      if (!["stays", "occ"].includes(c.k) && raw && (r.rate || state.fallbackRate)) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(raw)), el("b", {}, fmtEUR(raw / (r.rate || state.fallbackRate)))));
+      return el("td", {}, c.f(c.v(r)));
+    })));
   if (!shown.length) tb.append(el("tr", {}, el("td", { colspan: visible.length + 1, class: "muted" }, t("no_rows"))));
   const tot = (c) => c.tot ? c.tot(shown) : shown.reduce((a, r) => a + (+c.v(r) || 0), 0);
   wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
     el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...ths)), tb,
-    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...visible.map((c) => c.v2
-      ? el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(tot(c))), el("b", {}, c.f2(shown.reduce((a, r) => a + (+c.v2(r) || 0), 0)))))
-      : el("td", {}, c.f(tot(c)))))))));
+    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...visible.map((c) => {
+      if (c.v2) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(tot(c))), el("b", {}, c.f2(shown.reduce((a, r) => a + (+c.v2(r) || 0), 0)))));
+      // Colonnes en IDR : on ajoute l'équivalent en euros (taux moyen de la sélection : brut IDR / brut EUR).
+      const money = !["stays", "occ"].includes(c.k);
+      const gI = shown.reduce((a, r) => a + (+r.totalIdr || 0), 0), gE = shown.reduce((a, r) => a + (+r.eur || 0), 0);
+      const rate = gE > 0 ? gI / gE : state.fallbackRate, v = tot(c);
+      return money && v && rate ? el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(v)), el("b", {}, fmtEUR(v / rate)))) : el("td", {}, c.f(v));
+    }))))));
   // Commissions par plateforme
   const commTb = el("tbody");
   for (const p of PLATFORMS.filter((p) => p !== "Direct")) {
@@ -2083,7 +2093,7 @@ function viewStats() {
       : kpi(t("occupancy"), fmtPct(occ.year.pct), `${occ.year.nights} ${t("nights")}`),
     kpi(t("stays"), Object.values(st).reduce((a, s) => a + s.stays, 0), ""),
     kpi(t("nights_total"), all ? oa.all : occ.year.nights, all ? t("nights_hint_all") : t("nights_hint")),
-    kpi(t("total_idr"), fmtIDR(totalRev), fmtEUR(rows.reduce((a, r) => a + r.eur, 0))),
+    kpi(t("total_both"), fmtIDR(totalRev), fmtEUR(rows.reduce((a, r) => a + r.eur, 0))),
     kpi(t("avg_rating"), allRatings.length ? stars(allRatings.reduce((a, b) => a + b, 0) / allRatings.length) : "–", allRatings.length ? `${allRatings.length}` : "")));
   // Booking.com : pas de montant par séjour, seulement les factures mensuelles.
   // Estimation = revenu net des factures / nuits Booking des mêmes mois.
