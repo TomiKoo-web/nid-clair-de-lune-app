@@ -1986,18 +1986,19 @@ function countrySection(year, platform) {
   let head = platform ? el("h4", {}, title) : el("h3", {}, title);
   let box;
   if (!platform) {
-    // Un seul camembert : flèches pour passer de « global » à l'année en cours, puis aux années précédentes.
+    // Un seul camembert : case « Depuis le début » (par défaut) ou flèches pour passer d'une année à l'autre.
     const years = state.reservations.filter((r) => !r.is_block && r.start_date).map((r) => +r.start_date.slice(0, 4));
-    const minY = Math.min(curY, ...years);
-    // Ordre : années passées à gauche, « global » au centre (par défaut), années suivantes à droite.
-    const opts = []; for (let yy = minY; yy <= curY; yy++) opts.push(yy);
-    opts.push(null); for (let yy = curY + 1; yy <= Math.max(curY + 1, ...years); yy++) opts.push(yy);
-    const idx = Math.max(0, opts.indexOf(year || null));
-    const go = (d) => { state.countryYear = opts[idx + d]; box.replaceWith(countrySection(state.countryYear)); };
-    head = el("div", { class: "year-nav" },
-      el("button", { class: "link", type: "button", disabled: idx <= 0, "aria-label": "◀", onclick: () => go(-1) }, "◀"),
-      el("h3", {}, title),
-      el("button", { class: "link", type: "button", disabled: idx >= opts.length - 1, "aria-label": "▶", onclick: () => go(1) }, "▶"));
+    const minY = Math.min(curY, ...years), maxY = Math.max(curY + 1, ...years);
+    const yy = year || state.countryYear || curY;
+    const redraw = () => box.replaceWith(countrySection(state.countryAll === false ? yy : null));
+    const check = el("input", { type: "checkbox", checked: !year, onchange: (e) => { state.countryAll = e.target.checked; state.countryYear = yy; box.replaceWith(countrySection(e.target.checked ? null : yy)); } });
+    const go = (d) => { state.countryYear = yy + d; state.countryAll = false; box.replaceWith(countrySection(yy + d)); };
+    head = el("div", {}, el("h3", {}, t("country_heading")),
+      el("div", { class: "year-nav" },
+        el("label", { class: "inline" }, check, t("country_since_start")),
+        el("button", { class: "link", type: "button", disabled: !year || yy <= minY, "aria-label": "◀", onclick: () => go(-1) }, "◀"),
+        el("b", { class: "year-label" + (!year ? " dim" : "") }, yy === curY ? t("country_cur_year", { y: yy }) : String(yy)),
+        el("button", { class: "link", type: "button", disabled: !year || yy >= maxY, "aria-label": "▶", onclick: () => go(1) }, "▶")));
   }
   box = el("section", { class: platform ? "country-in-card" : "card" }, head);
   if (platform && !entries.some((e) => e[0] !== "?")) return null;
@@ -2118,7 +2119,7 @@ function viewStats() {
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
   if (!all) wrap.append(monthlyCompareSection(y));
-  wrap.append(countrySection(state.countryYear || null));
+  wrap.append(countrySection(state.countryAll === false ? (state.countryYear || new Date().getFullYear()) : null));
   wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));
   wrap.append(foldSection("gmb", t("gmb_title"), gmbSection(all ? null : y)));
   return wrap;

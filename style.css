@@ -570,3 +570,11 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
 .year-nav button:disabled { opacity: .3; cursor: default; }
 
 table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-height: 1.2; }
+
+.year-nav { justify-content: flex-start; }
+.year-nav .year-label { min-width: 11rem; text-align: center; }
+
+.year-nav { gap: .6rem; flex-wrap: wrap; }
+.year-nav label.inline { margin-right: .8rem; }
+.year-nav .year-label { min-width: 9rem; }
+.year-nav .year-label.dim { opacity: .4; }
