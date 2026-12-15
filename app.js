@@ -1143,7 +1143,7 @@ function revColumns() {
     { k: "stays", h: t("stays"), v: (r) => r.stays, f: (v) => v },
     { k: "occ", h: t("occupancy"), v: (r) => r.occ, f: fmtPct, tot: (rs) => { const n = rs.reduce((a, r) => a + r.nights, 0), d = rs.reduce((a, r) => a + r.days, 0); return d ? n / d : 0; } },
     ...PLATFORMS.map((p) => ({ k: "p:" + p, h: p, v: (r) => r.by[p], f: idr })),
-    { k: "total", h: t("gross_idr_h"), v: (r) => r.totalIdr, f: fmtIDR },
+    { k: "total", h: t("gross_h"), v: (r) => r.totalIdr, f: fmtIDR, v2: (r) => r.eur, f2: fmtEUR },
     { k: "comm", h: t("commissions"), v: commOf, f: idr },
     { k: "salary", h: t("salaries"), v: (r) => r.salaryIdr, f: idr },
     { k: "bonus", h: t("bonuses"), v: (r) => r.bonusIdr, f: idr },
@@ -1152,22 +1152,20 @@ function revColumns() {
     { k: "fixed", h: t("fixed_costs"), v: (r) => r.elecIdr + r.internetIdr, f: idr },
     { k: "tax", h: t("taxes"), v: (r) => r.taxIdr, f: idr },
     { k: "charges", h: t("charges"), v: (r) => r.chargesIdr, f: idr },
-    { k: "net", h: t("net_idr_h"), v: (r) => r.netIdr, f: fmtIDR },
-    { k: "eur", h: t("gross_eur_h"), v: (r) => r.eur, f: fmtEUR, b: true },
-    { k: "neteur", h: t("net_eur_h"), v: (r) => r.netEur, f: fmtEUR, b: true },
+    { k: "net", h: t("net_h"), v: (r) => r.netIdr, f: fmtIDR, v2: (r) => r.netEur, f2: fmtEUR },
   ];
 }
 function loadColPrefs(cols) {
   let pr = {};
-  try { pr = JSON.parse(store.get("rev_cols2") || "{}"); } catch {}
+  try { pr = JSON.parse(store.get("rev_cols3") || "{}"); } catch {}
   const keys = cols.map((c) => c.k);
   // Par défaut : mois, séjours, occupation, brut IDR / EUR, net IDR / EUR.
-  const DEF = ["stays", "occ", "total", "eur", "net", "neteur"];
+  const DEF = ["stays", "occ", "total", "net"];
   const order = (pr.order || [...DEF, ...keys.filter((k) => !DEF.includes(k))]).filter((k) => keys.includes(k));
   for (const k of keys) if (!order.includes(k)) order.push(k);
   return { order, hidden: (pr.hidden || keys.filter((k) => !DEF.includes(k))).filter((k) => keys.includes(k)) };
 }
-const saveColPrefs = (pr) => store.set("rev_cols2", JSON.stringify(pr));
+const saveColPrefs = (pr) => store.set("rev_cols3", JSON.stringify(pr));
 
 function viewRevenue() {
   const y = state.year;
@@ -1210,7 +1208,7 @@ function viewRevenue() {
         el("button", { type: "button", class: "mini", disabled: i === 0, "aria-label": "↑", onclick: () => { moveCol(pr, k, -1); state.colOpen = true; renderAll(); } }, "↑"),
         el("button", { type: "button", class: "mini", disabled: i === pr.order.length - 1, "aria-label": "↓", onclick: () => { moveCol(pr, k, 1); state.colOpen = true; renderAll(); } }, "↓"));
     }),
-    el("button", { type: "button", class: "link", onclick: () => { store.set("rev_cols2", ""); state.colOpen = true; renderAll(); } }, t("reset_cols"))));
+    el("button", { type: "button", class: "link", onclick: () => { store.set("rev_cols3", ""); state.colOpen = true; renderAll(); } }, t("reset_cols"))));
   if (state.colOpen) { colBox.open = true; state.colOpen = false; }
   wrap.append(el("div", { class: "filters" },
     el("label", {}, t("from_month"), fromSel), el("label", {}, t("to_month"), toSel),
@@ -1233,12 +1231,15 @@ function viewRevenue() {
   });
   const tb = el("tbody");
   for (const r of shown) tb.append(el("tr", {}, el("td", {}, monthName(y, r.month)),
-    ...visible.map((c) => { const v = c.f(c.v(r)); return el("td", {}, c.b ? el("b", {}, v) : v); })));
+    ...visible.map((c) => c.v2 ? el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))))
+      : (() => { const v = c.f(c.v(r)); return el("td", {}, c.b ? el("b", {}, v) : v); })())));
   if (!shown.length) tb.append(el("tr", {}, el("td", { colspan: visible.length + 1, class: "muted" }, t("no_rows"))));
   const tot = (c) => c.tot ? c.tot(shown) : shown.reduce((a, r) => a + (+c.v(r) || 0), 0);
   wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
     el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...ths)), tb,
-    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...visible.map((c) => el("td", {}, c.f(tot(c)))))))));
+    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...visible.map((c) => c.v2
+      ? el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(tot(c))), el("b", {}, c.f2(shown.reduce((a, r) => a + (+c.v2(r) || 0), 0)))))
+      : el("td", {}, c.f(tot(c)))))))));
   // Commissions par plateforme
   const commTb = el("tbody");
   for (const p of PLATFORMS.filter((p) => p !== "Direct")) {
@@ -1300,8 +1301,9 @@ function openInvoice() {
 
 function exportCsv(y, rows, cols) {
   const num = (v) => (Math.round((+v || 0) * 100) / 100).toString().replace(".", ",");
-  const head = [t("month"), ...cols.map((c) => c.h)];
-  const lines = [head, ...rows.map((r) => [monthName(y, r.month), ...cols.map((c) => c.k === "occ" ? num(r.occ * 100) + "%" : num(c.v(r)))])];
+  const flat = cols.flatMap((c) => c.v2 ? [{ ...c, h: c.h + " IDR" }, { k: c.k + "-eur", h: c.h + " EUR", v: c.v2 }] : [c]);
+  const head = [t("month"), ...flat.map((c) => c.h)];
+  const lines = [head, ...rows.map((r) => [monthName(y, r.month), ...flat.map((c) => c.k === "occ" ? num(r.occ * 100) + "%" : num(c.v(r)))])];
   const csv = "﻿" + lines.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), download: `revenus-${y}.csv` });
   document.body.append(a); a.click(); a.remove();

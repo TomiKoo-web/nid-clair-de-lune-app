@@ -580,3 +580,6 @@ Object.assign(window.I18N.id, { country_title_y: "Negara tamu pada {y}", country
 Object.assign(window.I18N.fr, { country_title_cur: "Pays des voyageurs de l'année en cours" });
 Object.assign(window.I18N.en, { country_title_cur: "Guest countries this year" });
 Object.assign(window.I18N.id, { country_title_cur: "Negara tamu tahun ini" });
+Object.assign(window.I18N.fr, { gross_h: "Brut", net_h: "Net" });
+Object.assign(window.I18N.en, { gross_h: "Gross", net_h: "Net" });
+Object.assign(window.I18N.id, { gross_h: "Kotor", net_h: "Bersih" });

@@ -568,3 +568,5 @@ button.level-card:focus-visible { outline: 2px solid var(--accent); outline-offs
 .year-nav h3 { margin: 1.2rem 0 .6rem; }
 .year-nav button { font-size: 1.1rem; padding: .2rem .6rem; }
 .year-nav button:disabled { opacity: .3; cursor: default; }
+
+table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-height: 1.2; }
