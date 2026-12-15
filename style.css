@@ -3,6 +3,7 @@
    Police : Plus Jakarta Sans (dessinée à Jakarta).
    ===================================================================== */
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@font-face { font-family: "Twemoji Country Flags"; unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F; src: url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1/dist/TwemojiCountryFlags.woff2") format("woff2"); font-display: swap; }
 
 :root, [data-theme="light"] {
   --bg: #eef2f0;          /* brume de rizière */
@@ -55,7 +56,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink);
-  font: 15px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.5 "Twemoji Country Flags", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased; transition: background-color .25s ease, color .25s ease; }
 h1, h2, h3, h4 { letter-spacing: -.01em; line-height: 1.2; }
 h2 { font-size: 1.45rem; font-weight: 800; }
