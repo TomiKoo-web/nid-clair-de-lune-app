@@ -1330,11 +1330,10 @@ function viewCharges() {
     { k: "bonus", h: "🎁 " + t("bonuses"), v: (r) => r.bonusIdr, f: (v) => (v ? fmtIDR(v) : "–") },
     { k: "fixed", h: t("fixed_charges"), v: (r) => r.elecIdr + r.internetIdr, f: (v) => (v ? fmtIDR(v) : "–") },
     { k: "daily", h: t("tab_daily"), v: (r) => r.dailyIdr, f: (v) => (v ? fmtIDR(v) : "–") },
-    { k: "total", h: t("total") + " IDR", v: (r) => r.chargesIdr, f: fmtIDR, b: true, keep: true },
-    { k: "eur", h: t("total") + " EUR", v: eurOf, f: fmtEUR, b: true, keep: true }];
+    { k: "total", h: t("total"), v: (r) => r.chargesIdr, f: fmtIDR, v2: eurOf, f2: fmtEUR, keep: true }];
   let hidden = null;
-  try { hidden = JSON.parse(store.get("chg_cols") || "null"); } catch {}
-  hidden = hidden || ["bonus"];
+  try { hidden = JSON.parse(store.get("chg_cols2") || "null"); } catch {}
+  hidden = hidden || ["bonus", "fixed", "daily"]; // par défaut : interventions, salaires et total seulement
   // Mois affichés : le mois en cours et le précédent ; la flèche montre tout l'historique de l'année.
   const curY = now.getFullYear(), curM = now.getMonth();
   const all = state.chgAll || y !== curY;
@@ -1342,11 +1341,11 @@ function viewCharges() {
   const visible = cols.filter((c) => !hidden.includes(c.k) && (c.keep || rows.some((r) => +c.v(r))));
   const tb = el("tbody");
   for (const r of [...months].reverse()) tb.append(el("tr", { class: r.month === curM && y === curY ? "cur" : "" },
-    el("td", {}, monthName(y, r.month)), ...visible.map((c) => el("td", { class: c.c ? "num-c" : "" }, c.b ? el("b", {}, c.f(c.v(r))) : c.f(c.v(r))))));
+    el("td", {}, monthName(y, r.month)), ...visible.map((c) => el("td", { class: c.c ? "num-c" : "" }, c.v2 ? el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))) : c.b ? el("b", {}, c.f(c.v(r))) : c.f(c.v(r))))));
   const picker = el("details", { class: "colpick" }, el("summary", {}, "☰ " + t("columns")), el("div", { class: "colpanel" },
     ...cols.filter((c) => !c.keep).map((c) => el("label", { class: "inline colrow" }, el("input", { type: "checkbox", checked: !hidden.includes(c.k), onchange: (e) => {
       hidden = e.target.checked ? hidden.filter((x) => x !== c.k) : [...hidden, c.k];
-      store.set("chg_cols", JSON.stringify(hidden)); renderAll();
+      store.set("chg_cols2", JSON.stringify(hidden)); renderAll();
     } }), c.h)), el("p", { class: "muted small" }, t("zero_cols_hidden"))));
   wrap.append(el("div", { class: "filters" }, el("h3", {}, t("charges_by_month")), el("span", { class: "spacer" }), picker),
     el("div", { class: "table-wrap" }, el("table", { class: "rev charges" },
@@ -1553,27 +1552,32 @@ function chargesSettings(staff) {
 }
 
 // Colonnes de la liste Dépenses : affichées ou non, et leur ordre. Mémorisé sur cet appareil.
-const PURCH_COLS = ["label", "cost", "cost_eur", "status", "date", "category", "link"];
-const purchColLabel = (k) => ({ label: t("label"), cost: t("cost"), cost_eur: t("cost_eur"), status: t("status"), date: t("date"), category: t("category"), link: t("link") })[k];
+const PURCH_COLS = ["label", "cost", "status", "date", "category", "link"];
+const purchColLabel = (k) => ({ label: t("label"), cost: t("cost"), status: t("status"), date: t("date"), category: t("category"), link: t("link") })[k];
 function purchPrefs() {
   let p = {};
-  try { p = JSON.parse(localStorage.getItem("purch_cols") || "{}") || {}; } catch (e) { p = {}; }
+  try { p = JSON.parse(localStorage.getItem("purch_cols2") || "{}") || {}; } catch (e) { p = {}; }
   const saved = Array.isArray(p.order) ? p.order.filter((k) => PURCH_COLS.includes(k)) : [];
   const order = [...new Set([...saved, ...PURCH_COLS])];
-  const hidden = Array.isArray(p.hidden) ? p.hidden.filter((k) => PURCH_COLS.includes(k)) : [];
+  // Par défaut : date, type (catégorie) et lien sont masqués.
+  const hidden = Array.isArray(p.hidden) ? p.hidden.filter((k) => PURCH_COLS.includes(k)) : ["date", "category", "link"];
   return { order, hidden };
 }
-function savePurchPrefs(p) { try { localStorage.setItem("purch_cols", JSON.stringify(p)); } catch (e) { /* stockage indisponible : pas de mémorisation */ } }
+function savePurchPrefs(p) { try { localStorage.setItem("purch_cols2", JSON.stringify(p)); } catch (e) { /* stockage indisponible : pas de mémorisation */ } }
 function purchColsPanel(prefs) {
-  const move = (i, d) => { const order = [...prefs.order]; [order[i], order[i + d]] = [order[i + d], order[i]]; savePurchPrefs({ ...prefs, order }); renderAll(); };
-  return el("details", { class: "fold purch-cols", open: !!state.purchColsOpen, ontoggle: (e) => { state.purchColsOpen = e.currentTarget.open; } },
-    el("summary", {}, t("columns_title")),
-    ...prefs.order.map((k, i) => el("div", { class: "col-row" },
-      el("label", {}, el("input", { type: "checkbox", checked: !prefs.hidden.includes(k), onchange: (e) => {
-        const hidden = e.currentTarget.checked ? prefs.hidden.filter((x) => x !== k) : [...prefs.hidden, k];
-        savePurchPrefs({ ...prefs, hidden }); renderAll(); } }), " " + purchColLabel(k)),
-      el("button", { class: "ghost small-btn", disabled: i === 0, "aria-label": t("move_up"), onclick: () => move(i, -1) }, "▲"),
-      el("button", { class: "ghost small-btn", disabled: i === prefs.order.length - 1, "aria-label": t("move_down"), onclick: () => move(i, 1) }, "▼"))));
+  const move = (i, d) => { const order = [...prefs.order]; [order[i], order[i + d]] = [order[i + d], order[i]]; savePurchPrefs({ ...prefs, order }); state.purchColsOpen = true; renderAll(); };
+  const box = el("details", { class: "colpick" }, el("summary", {}, "☰ " + t("columns")), el("div", { class: "colpanel" },
+    el("p", { class: "muted small" }, t("columns_hint")),
+    ...prefs.order.map((k, i) => el("div", { class: "colrow" },
+      el("label", { class: "inline" }, el("input", { type: "checkbox", checked: !prefs.hidden.includes(k), onchange: (e) => {
+        const hidden = e.target.checked ? prefs.hidden.filter((x) => x !== k) : [...prefs.hidden, k];
+        savePurchPrefs({ ...prefs, hidden }); state.purchColsOpen = true; renderAll(); } }), purchColLabel(k)),
+      el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "mini", disabled: i === 0, "aria-label": "↑", onclick: () => move(i, -1) }, "↑"),
+      el("button", { type: "button", class: "mini", disabled: i === prefs.order.length - 1, "aria-label": "↓", onclick: () => move(i, 1) }, "↓"))),
+    el("button", { type: "button", class: "link", onclick: () => { try { localStorage.removeItem("purch_cols2"); } catch (e) {} state.purchColsOpen = true; renderAll(); } }, t("reset_cols"))));
+  if (state.purchColsOpen) { box.open = true; state.purchColsOpen = false; }
+  return box;
 }
 // =====================================================================
 // Dépenses (gérées par l'admin)
@@ -1590,7 +1594,8 @@ function viewPurchases() {
       ...[["all", t("filter_all")], ["todo", t("todo")], ["done", t("done_p")]].map(([v, l]) => el("option", { value: v, selected: flt.status === v }, l)))),
     el("label", {}, t("category"), el("select", { onchange: (e) => { flt.cat = e.currentTarget.value; renderAll(); } },
       el("option", { value: "", selected: !flt.cat }, t("filter_all_cats")),
-      ...cats.map((c) => el("option", { value: c, selected: flt.cat === c }, c))))));
+      ...cats.map((c) => el("option", { value: c, selected: flt.cat === c }, c)))),
+    el("span", { class: "spacer" }), purchColsPanel(prefs)));
   let done = 0, todo = 0, doneE = 0, todoE = 0;
   const byYear = {};
   const eurOf = (p) => (p.cost_idr ? +p.cost_idr / (+p.fx_eur_idr || state.fallbackRate) : 0);
@@ -1606,8 +1611,7 @@ function viewPurchases() {
   const visible = sorted.filter((p) => (flt.status === "all" || (flt.status === "done") === (p.status === "Confirmé")) && (!flt.cat || p.category === flt.cat));
   const cell = {
     label: (p) => el("td", { class: "wrap" }, p.label, p.notes ? el("div", { class: "muted small" }, p.notes) : null),
-    cost: (p) => el("td", {}, fmtIDR(+p.cost_idr)),
-    cost_eur: (p) => el("td", {}, p.cost_idr ? fmtEUR(eurOf(p)) : "–"),
+    cost: (p) => el("td", {}, el("span", { class: "two" }, el("span", {}, p.cost_idr ? fmtIDR(+p.cost_idr) : "–"), p.cost_idr ? el("b", {}, fmtEUR(eurOf(p))) : null)),
     status: (p) => el("td", {}, el("span", { class: "badge" + (p.status === "Confirmé" ? "" : " warn") }, p.status === "Confirmé" ? t("done_p") : t("todo"))),
     date: (p) => el("td", {}, p.bought_on ? fmtDate(p.bought_on, { day: "numeric", month: "short", year: "numeric" }) : "–"),
     category: (p) => el("td", {}, p.category),
@@ -1626,9 +1630,18 @@ function viewPurchases() {
         invMsg.textContent = error ? t("refused", { e: error.message }) : "✓"; if (!error) setTimeout(loadAll, 300);
       } }, t("save")), invMsg) : null,
       el("div", { class: "muted small" }, t("invest_hint"))));
-  wrap.append(purchColsPanel(prefs));
   if (!isAdmin()) wrap.append(el("p", { class: "muted small" }, t("admin_only")));
-  wrap.append(el("h3", {}, t("all_expenses")), el("div", { class: "table-wrap" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
+  // Téléphone : une carte par dépense (description, montants, puis date / catégorie / lien) au lieu d'un tableau à 7 colonnes.
+  const cards = el("div", { class: "purch-cards" }, ...visible.map((p) => {
+    const on = (k) => shown.includes(k), href = safeUrl(p.url);
+    const amts = on("cost") ? [el("span", {}, p.cost_idr ? fmtIDR(+p.cost_idr) : "–"), el("b", {}, p.cost_idr ? fmtEUR(eurOf(p)) : "")] : [];
+    const meta = [on("date") && p.bought_on ? fmtDate(p.bought_on, { day: "numeric", month: "short", year: "numeric" }) : "", on("category") ? p.category : ""].filter(Boolean).join(" · ");
+    return el("div", { class: "pcard" + (p.status === "Confirmé" ? "" : " todo"), onclick: isAdmin() ? () => openPurchase(p) : null },
+      el("div", { class: "pc-top" }, el("b", {}, p.label), on("status") ? el("span", { class: "badge" + (p.status === "Confirmé" ? "" : " warn") }, p.status === "Confirmé" ? t("done_p") : t("todo")) : null),
+      amts.length ? el("div", { class: "pc-amt" }, ...amts) : null,
+      meta || (on("link") && href) ? el("div", { class: "muted small" }, meta, on("link") && href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, (meta ? " · " : "") + t("open_link") + " ↗") : null) : null);
+  }));
+  wrap.append(el("h3", {}, t("all_expenses")), cards, el("div", { class: "table-wrap purch-table" }, el("table", { class: "rev" + (isAdmin() ? " clickable" : "") },
     el("thead", {}, el("tr", {}, ...shown.map((k) => el("th", {}, purchColLabel(k))))), tb)));
   const years = Object.keys(byYear).sort().reverse();
   if (years.length) wrap.append(el("h3", {}, t("confirmed_by_year")), el("div", { class: "table-wrap" }, el("table", { class: "rev" },

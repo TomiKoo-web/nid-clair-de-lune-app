@@ -578,3 +578,15 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 .year-nav label.inline { margin-right: .8rem; }
 .year-nav .year-label { min-width: 9rem; }
 .year-nav .year-label.dim { opacity: .4; }
+
+/* Dépenses : cartes sur téléphone, tableau sur ordinateur. */
+.purch-cards { display: none; }
+@media (max-width: 700px) {
+  .purch-cards { display: flex; flex-direction: column; gap: .5rem; }
+  .purch-table { display: none; }
+  .pcard { border: 1px solid var(--line, rgba(128,128,128,.25)); border-radius: 10px; padding: .6rem .75rem; background: var(--card, transparent); }
+  .pcard.todo { border-left: 4px solid var(--warn, #d9822b); }
+  .pcard .pc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+  .pcard .pc-amt { display: flex; gap: .8rem; align-items: baseline; margin: .2rem 0; }
+  .purch-filter { flex-wrap: wrap; }
+}
