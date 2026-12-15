@@ -1928,14 +1928,23 @@ function monthlyCompareSection(y) {
   const today = new Date();
   const lastM = y === today.getFullYear() ? today.getMonth() : y < today.getFullYear() ? 11 : -1;
   const max = Math.max(1, ...cur.map((r, i) => (i <= lastM ? r.eur || 0 : 0)), ...prev.map((r) => r.eur || 0));
-  const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, gw = (W - 2 * P) / 12, bw = gw * 0.36, base = H - 26;
-  const hOf = (v) => (base - 10) * (v / max);
+  const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, L = small ? 34 : 44, gw = (W - L - P) / 12, bw = gw * 0.36, base = H - 26;
+  // Échelle verticale : 4 graduations « rondes » en euros.
+  const rough = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rough))), step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= rough);
+  const top = Math.ceil(max / step) * step;
+  const hOf = (v) => (base - 10) * (v / top);
+  const lab = (v) => (v >= 1000 ? (v / 1000).toLocaleString(loc(), { maximumFractionDigits: 1 }) + " k€" : Math.round(v) + " €");
+  let grid = "";
+  for (let v = 0; v <= top + 1e-6; v += step) {
+    const yy = (base - hOf(v)).toFixed(1);
+    grid += `<line x1="${L}" x2="${W - P}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity="${v === 0 ? 0.45 : 0.15}"/><text x="${L - 4}" y="${(+yy + 3.5).toFixed(1)}" font-size="${small ? 9 : 10}" text-anchor="end" fill="currentColor" fill-opacity="0.75">${lab(v)}</text>`;
+  }
   const mName = (m) => new Date(2026, m, 1).toLocaleDateString(loc(), { month: "short" });
   const mLab = (m) => (small ? new Date(2026, m, 1).toLocaleDateString(loc(), { month: "narrow" }) : mName(m));
   const colCur = "#2e7d6b", colPrev = "#9aa5b1";
-  let bars = "";
+  let bars = grid;
   for (let m = 0; m < 12; m++) {
-    const x0 = P + m * gw + gw * 0.12;
+    const x0 = L + m * gw + gw * 0.12;
     const pv = prev[m].eur || 0, cv = m <= lastM ? cur[m].eur || 0 : 0;
     bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(pv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(pv).toFixed(1)}" fill="${colPrev}"><title>${y - 1} · ${mName(m)} : ${fmtEUR(pv)}</title></rect>`;
     bars += `<rect x="${(x0 + bw + 2).toFixed(1)}" y="${(base - hOf(cv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(cv).toFixed(1)}" fill="${colCur}"><title>${y} · ${mName(m)} : ${fmtEUR(cv)}</title></rect>`;
