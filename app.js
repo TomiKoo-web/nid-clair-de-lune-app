@@ -2090,8 +2090,8 @@ function viewStats() {
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
   if (!all) wrap.append(monthlyCompareSection(y));
-  if (!all) wrap.append(countrySection(y));
   wrap.append(countrySection(null));
+  if (!all) wrap.append(countrySection(y));
   wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));
   wrap.append(foldSection("gmb", t("gmb_title"), gmbSection(all ? null : y)));
   return wrap;
