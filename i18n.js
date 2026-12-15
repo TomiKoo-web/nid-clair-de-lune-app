@@ -577,3 +577,6 @@ Object.assign(window.I18N.fr, { country_unknown: "Inconnu" }); Object.assign(win
 Object.assign(window.I18N.fr, { country_title_y: "Pays des voyageurs en {y}", country_title: "Pays des voyageurs (global, toutes années et plateformes)" });
 Object.assign(window.I18N.en, { country_title_y: "Guest countries in {y}", country_title: "Guest countries (overall, all years and platforms)" });
 Object.assign(window.I18N.id, { country_title_y: "Negara tamu pada {y}", country_title: "Negara tamu (global, semua tahun dan platform)" });
+Object.assign(window.I18N.fr, { country_title_cur: "Pays des voyageurs de l'année en cours" });
+Object.assign(window.I18N.en, { country_title_cur: "Guest countries this year" });
+Object.assign(window.I18N.id, { country_title_cur: "Negara tamu tahun ini" });

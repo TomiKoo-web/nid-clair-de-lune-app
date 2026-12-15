@@ -1970,8 +1970,20 @@ function countrySection(year, platform) {
   }
   const entries = Object.entries(counts).sort((a, b) => (a[0] === "?") - (b[0] === "?") || b[1] - a[1]);
   const total = entries.reduce((a, e) => a + e[1], 0);
-  const title = platform ? t("country_title_p") : year ? t("country_title_y", { y: year }) : t("country_title");
-  const box = el("section", { class: platform ? "country-in-card" : "card" }, platform ? el("h4", {}, title) : el("h3", {}, title));
+  const curY = new Date().getFullYear();
+  const title = platform ? t("country_title_p") : year ? (year === curY ? t("country_title_cur") : t("country_title_y", { y: year })) : t("country_title");
+  let head = platform ? el("h4", {}, title) : el("h3", {}, title);
+  if (!platform && year) {
+    // Flèches pour passer d'une année à l'autre.
+    const years = state.reservations.filter((r) => !r.is_block && r.start_date).map((r) => +r.start_date.slice(0, 4));
+    const minY = Math.min(curY, ...years), maxY = Math.max(curY, ...years);
+    const go = (d) => { state.countryYear = year + d; renderAll(); };
+    head = el("div", { class: "year-nav" },
+      el("button", { class: "link", type: "button", disabled: year <= minY, "aria-label": String(year - 1), onclick: () => go(-1) }, "◀"),
+      el("h3", {}, title + (year === curY ? ` (${year})` : "")),
+      el("button", { class: "link", type: "button", disabled: year >= maxY, "aria-label": String(year + 1), onclick: () => go(1) }, "▶"));
+  }
+  const box = el("section", { class: platform ? "country-in-card" : "card" }, head);
   if (platform && !entries.some((e) => e[0] !== "?")) return null;
   if (!total) { if (platform) return null; box.append(el("p", { class: "muted" }, t("country_none"))); return box; }
   const colors = ["#2e7d6b", "#d9822b", "#4a6fa5", "#b5485d", "#7c6bb0", "#8a9a2b", "#c25e9a", "#3b8ea5", "#9c6644", "#5f6b7a", "#e0b31b", "#1f5f8b", "#6aa84f", "#a64d79", "#45818e", "#cc4125"];
@@ -2091,7 +2103,7 @@ function viewStats() {
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
   if (!all) wrap.append(monthlyCompareSection(y));
   wrap.append(countrySection(null));
-  if (!all) wrap.append(countrySection(y));
+  wrap.append(countrySection(state.countryYear || new Date().getFullYear()));
   wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));
   wrap.append(foldSection("gmb", t("gmb_title"), gmbSection(all ? null : y)));
   return wrap;
