@@ -590,3 +590,19 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
   .pcard .pc-amt { display: flex; gap: .8rem; align-items: baseline; margin: .2rem 0; }
   .purch-filter { flex-wrap: wrap; }
 }
+
+/* Barre d'onglets : icône + libellé. L'icône n'apparaît que dans la barre du bas (comptes ménage, téléphone). */
+.tabs .ti, .tabs .ts { display: none; }
+@media (max-width: 640px) {
+  .tabs.bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; order: 0; flex: none; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+    justify-content: flex-start; gap: 0; border-radius: 0; border: 0; border-top: 1px solid var(--line-strong);
+    background: var(--surface); padding: .25rem .2rem calc(.3rem + env(safe-area-inset-bottom)); box-shadow: 0 -4px 14px rgba(0,0,0,.12); }
+  .tabs.bottom::-webkit-scrollbar { display: none; }
+  .tabs.bottom button { flex: 1 0 4rem; min-width: 4rem; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .3rem .1rem;
+    font-size: .64rem; line-height: 1.1; border-radius: 12px; background: transparent; box-shadow: none; color: var(--muted); }
+  .tabs.bottom button .ti { display: block; font-size: 1.45rem; line-height: 1; }
+  .tabs.bottom button .tl { display: none; }
+  .tabs.bottom button .ts { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs.bottom button.active { color: var(--accent); font-weight: 700; background: var(--accent-soft); box-shadow: none; }
+  body.has-bottom-nav .main { padding-bottom: calc(5.2rem + env(safe-area-inset-bottom)); }
+}

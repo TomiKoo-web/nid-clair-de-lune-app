@@ -589,3 +589,9 @@ Object.assign(window.I18N.id, { country_heading: "Negara tamu", country_since_st
 Object.assign(window.I18N.fr, { total_both: "Total (IDR et EUR)" });
 Object.assign(window.I18N.en, { total_both: "Total (IDR and EUR)" });
 Object.assign(window.I18N.id, { total_both: "Total (IDR dan EUR)" });
+Object.assign(window.I18N.fr, { tabs_short_daily: "Courses", tabs_short_salary: "Salaire" });
+Object.assign(window.I18N.en, { tabs_short_daily: "Shopping", tabs_short_salary: "Pay" });
+Object.assign(window.I18N.id, { tabs_short_daily: "Belanja", tabs_short_salary: "Gaji" });
+Object.assign(window.I18N.fr, { tabs_short_stats: "Stats" });
+Object.assign(window.I18N.en, { tabs_short_stats: "Stats" });
+Object.assign(window.I18N.id, { tabs_short_stats: "Statistik" });

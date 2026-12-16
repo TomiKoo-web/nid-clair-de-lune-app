@@ -281,10 +281,18 @@ function tabsFor() {
   if (isFinance()) tabs.push("badges"); // Badges toujours en dernier
   return tabs;
 }
+const TAB_ICON = { cal: "📅", list: "🛏️", work: "🧹", daily: "🛒", salary: "💰", badges: "🏅", charges: "💸", purchases: "🧾", rev: "📈", stats: "📊", team: "👥" };
 function renderTabs() {
   const nav = $("#tabs"); nav.replaceChildren();
-  for (const k of tabsFor()) nav.append(el("button", { class: k === state.tab ? "active" : "",
-    onclick: () => { state.tab = k; closePanel(); renderAll(); } }, t("tab_" + k)));
+  // Sur téléphone (tous les comptes) : barre d'icônes avec libellé fixée en bas de l'écran, comme une application.
+  const bottom = true;
+  nav.classList.toggle("bottom", bottom); document.body.classList.toggle("has-bottom-nav", bottom);
+  for (const k of tabsFor()) nav.append(el("button", { class: k === state.tab ? "active" : "", "aria-label": t("tab_" + k),
+    onclick: () => { state.tab = k; closePanel(); renderAll(); window.scrollTo({ top: 0 }); } },
+    el("span", { class: "ti", "aria-hidden": "true" }, TAB_ICON[k] || "•"),
+    el("span", { class: "tl" }, t("tab_" + k)), el("span", { class: "ts" }, t("tabs_short_" + k) === "tabs_short_" + k ? t("tab_" + k) : t("tabs_short_" + k))));
+  // Barre défilante (beaucoup d'onglets) : l'onglet actif reste visible.
+  const act = nav.querySelector("button.active"); if (act && act.scrollIntoView) act.scrollIntoView({ inline: "center", block: "nearest" });
 }
 function renderAll() {
   applyStatic(); renderTabs();
