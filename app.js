@@ -615,7 +615,9 @@ function viewList() {
     el("label", { class: "inline" }, cb, t("show_past"))));
   // Aujourd'hui : séjour en cours, arrivée ou départ du jour. Puis à venir, puis passé.
   const today = items.filter((i) => i.start <= todayStr && i.end >= todayStr);
-  const future = items.filter((i) => i.start > todayStr);
+  // Les blocages / séjours inconnus venant seulement des calendriers des plateformes (iCal) ne sont pas listés au-delà de 6 mois.
+  const horizon = addDays(todayStr, 183);
+  const future = items.filter((i) => i.start > todayStr && !(i.kind === "ical" && i.start > horizon));
   const past = items.filter((i) => i.end < todayStr).sort((a, b) => b.start.localeCompare(a.start));
   const tag = (i) => i.start === todayStr ? t("arrives_today") : i.end === todayStr ? t("leaves_today") : t("in_progress");
   const todayBox = el("section", { class: "today-box" },
