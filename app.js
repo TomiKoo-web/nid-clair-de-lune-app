@@ -285,7 +285,7 @@ const TAB_ICON = { cal: "📅", list: "🛏️", work: "🧹", daily: "🛒", sa
 function renderTabs() {
   const nav = $("#tabs"); nav.replaceChildren();
   // Sur téléphone (tous les comptes) : barre d'icônes avec libellé fixée en bas de l'écran, comme une application.
-  const bottom = true;
+  const bottom = window.matchMedia("(max-width: 640px)").matches;
   nav.classList.toggle("bottom", bottom); document.body.classList.toggle("has-bottom-nav", bottom);
   for (const k of tabsFor()) nav.append(el("button", { class: k === state.tab ? "active" : "", "aria-label": t("tab_" + k),
     onclick: () => { state.tab = k; closePanel(); renderAll(); window.scrollTo({ top: 0 }); } },
@@ -294,6 +294,7 @@ function renderTabs() {
   // Barre défilante (beaucoup d'onglets) : l'onglet actif reste visible.
   const act = nav.querySelector("button.active"); if (act && act.scrollIntoView) act.scrollIntoView({ inline: "center", block: "nearest" });
 }
+window.matchMedia("(max-width: 640px)").addEventListener("change", () => { try { renderTabs(); } catch (e) {} });
 function renderAll() {
   applyStatic(); renderTabs();
   const main = $("#main"); main.replaceChildren();
@@ -2044,7 +2045,14 @@ function countrySection(year, platform) {
   const rank = {};
   for (const r of state.reservations) if (!r.is_block && r.status === "Confirmée" && /^[a-z]{2}$/i.test(r.booker_country || "")) { const c = r.booker_country.toLowerCase(); rank[c] = (rank[c] || 0) + 1; }
   const order = Object.keys(rank).sort((a, b) => rank[b] - rank[a] || a.localeCompare(b));
-  const colorOf = (code) => (code === "?" ? "#c8ccd2" : colors[Math.max(0, order.indexOf(code)) % colors.length]);
+  // Palette de 16 couleurs franches, puis teintes espacées d'un « angle d'or » : jamais deux pays avec la même couleur.
+  const colorOf = (code) => {
+    if (code === "?") return "#c8ccd2";
+    const i = Math.max(0, order.indexOf(code));
+    if (i < colors.length) return colors[i];
+    const k = i - colors.length;
+    return `hsl(${Math.round((k * 137.508 + 20) % 360)} ${58 + (k % 3) * 8}% ${38 + (k % 4) * 7}%)`;
+  };
   const slices = entries.map(([code, n], i) => {
     const color = colorOf(code, i);
     let shape;
@@ -2382,3 +2390,15 @@ function staffForm(s) {
 }
 
 boot();
+
+// Téléphone/tablette ouvert dans le navigateur : au premier toucher, passe en plein écran (sans barre d'adresse).
+// Dans l'appli installée (écran d'accueil), le mode plein écran est déjà actif ; iPhone ne permet pas cette API.
+(function autoFullscreen() {
+  try {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches || navigator.standalone;
+    if (standalone || !window.matchMedia("(pointer: coarse)").matches) return;
+    const root = document.documentElement; if (!root.requestFullscreen || document.fullscreenElement) return;
+    const go = () => { document.removeEventListener("click", go, true); root.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); };
+    document.addEventListener("click", go, true);
+  } catch (e) {}
+})();

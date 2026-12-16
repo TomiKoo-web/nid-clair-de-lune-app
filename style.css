@@ -606,3 +606,5 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
   .tabs.bottom button.active { color: var(--accent); font-weight: 700; background: var(--accent-soft); box-shadow: none; }
   body.has-bottom-nav .main { padding-bottom: calc(5.2rem + env(safe-area-inset-bottom)); }
 }
+/* Ordinateur : barre en haut, icône devant chaque libellé. */
+.tabs:not(.bottom) .ti { display: inline; margin-right: .35rem; }
