@@ -618,7 +618,8 @@ function viewList() {
   // Les blocages / séjours inconnus venant seulement des calendriers des plateformes (iCal) ne sont pas listés au-delà de 6 mois.
   const horizon = addDays(todayStr, 183);
   const future = items.filter((i) => i.start > todayStr && !(i.kind === "ical" && i.start > horizon));
-  const past = items.filter((i) => i.end < todayStr).sort((a, b) => b.start.localeCompare(a.start));
+  // Les séjours annulés disparaissent de la liste une fois la date passée (ils restent dans la base).
+  const past = items.filter((i) => i.end < todayStr && i.status !== "Annulée").sort((a, b) => b.start.localeCompare(a.start));
   const tag = (i) => i.start === todayStr ? t("arrives_today") : i.end === todayStr ? t("leaves_today") : t("in_progress");
   const todayBox = el("section", { class: "today-box" },
     el("h3", {}, t("today"), el("span", { class: "muted" }, " · " + fmtDate(todayStr, { weekday: "long", day: "numeric", month: "long" }))));
