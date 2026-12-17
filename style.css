@@ -129,6 +129,8 @@ legend { font-size: .8rem; font-weight: 600; color: var(--muted); padding: 0 .3r
 .toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
 .toolbar h2 { margin: 0 .3rem; text-transform: capitalize; min-width: 9ch; }
 .spacer { flex: 1; }
+.cal-nav, .cal-actions { display: flex; gap: .5rem; align-items: center; }
+.cal-nav h2 { min-width: 14ch; text-align: center; white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: .82rem; }
 .warn-text { color: var(--warn); font-weight: 600; }
@@ -439,6 +441,11 @@ table.charges tr.cur td { background: color-mix(in srgb, var(--accent) 7%, var(-
   .today-box { padding: .8rem; }
   .toolbar { flex-wrap: wrap; gap: .4rem; }
   .toolbar h2 { font-size: 1.15rem; }
+  .cal-toolbar .spacer { display: none; }
+  .cal-nav { width: 100%; gap: .4rem; }
+  .cal-nav h2 { flex: 1 1 0; min-width: 0; margin: 0; font-size: 1.1rem; }
+  .cal-actions { width: 100%; gap: .4rem; }
+  .cal-actions button { flex: 1; }
   h2 { font-size: 1.3rem; }
   table.rev { font-size: .78rem; }
   table.rev th, table.rev td { padding: .45rem .5rem; white-space: nowrap; }

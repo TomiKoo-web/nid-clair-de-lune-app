@@ -324,15 +324,17 @@ function platformChip(p, withLink = true) {
 function viewCalendar() {
   const m = state.month;
   const wrap = el("section", { class: "tab" });
-  wrap.append(el("div", { class: "toolbar" },
-    el("button", { onclick: () => { state.month.setMonth(state.month.getMonth() - 1); renderAll(); } }, "‹"),
-    el("h2", {}, m.toLocaleDateString(loc(), { month: "long", year: "numeric" })),
-    el("button", { onclick: () => { state.month.setMonth(state.month.getMonth() + 1); renderAll(); } }, "›"),
-    el("button", { class: "ghost", onclick: () => { state.month = new Date(now.getFullYear(), now.getMonth(), 1); renderAll(); } }, t("today")),
+  wrap.append(el("div", { class: "toolbar cal-toolbar" },
+    el("div", { class: "cal-nav" },
+      el("button", { onclick: () => { state.month.setMonth(state.month.getMonth() - 1); renderAll(); } }, "‹"),
+      el("h2", {}, m.toLocaleDateString(loc(), { month: "long", year: "numeric" })),
+      el("button", { onclick: () => { state.month.setMonth(state.month.getMonth() + 1); renderAll(); } }, "›"),
+      el("button", { class: "ghost", onclick: () => { state.month = new Date(now.getFullYear(), now.getMonth(), 1); renderAll(); } }, t("today"))),
     el("span", { class: "spacer" }),
-    isMember() ? el("button", { class: "ghost", onclick: () => openBlock(null, todayStr) }, t("block_btn")) : null,
-    !isMember() ? null : el("button", { class: "primary", onclick: () => openStay({ kind: "new", platform: "Direct", platforms: ["Direct"],
-      start: todayStr, end: addDays(todayStr, 1), status: "Confirmée" }) }, t("add_res"))));
+    el("div", { class: "cal-actions" },
+      isMember() ? el("button", { class: "ghost", onclick: () => openBlock(null, todayStr) }, t("block_btn")) : null,
+      !isMember() ? null : el("button", { class: "primary", onclick: () => openStay({ kind: "new", platform: "Direct", platforms: ["Direct"],
+        start: todayStr, end: addDays(todayStr, 1), status: "Confirmée" }) }, t("add_res")))));
   wrap.append(el("div", { class: "legend" }, ...PLATFORMS.map((p) => platformChip(p, true)),
     el("span", { class: "muted" }, t("overlap_legend"))));
   wrap.append(el("div", { class: "cal-head" }, ...t("days_short").map((d) => el("span", {}, d))));
