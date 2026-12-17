@@ -2125,9 +2125,12 @@ function viewStats() {
   const bkRev = state.invoices.filter((x) => invM.has(x.month.slice(0, 7))).reduce((a, x) => a + (+x.sales_idr || 0) - (+x.fees_idr || 0), 0);
   const bkEst = bkNights && bkRev ? bkRev / bkNights : 0;
   const tb = el("tbody");
-  for (const p of PLATFORMS) {
+  // Classement dynamique : part de revenu décroissante (puis nombre de séjours), pour l'année ou la période affichée.
+  const revOf = Object.fromEntries(PLATFORMS.map((p) => [p, rows.reduce((a, r) => a + r.by[p], 0)]));
+  const ordered = [...PLATFORMS].sort((a, b) => revOf[b] - revOf[a] || st[b].stays - st[a].stays || PLATFORMS.indexOf(a) - PLATFORMS.indexOf(b));
+  for (const p of ordered) {
     const s = st[p];
-    const rev = rows.reduce((a, r) => a + r.by[p], 0);
+    const rev = revOf[p];
     // Toutes les plateformes sont affichées, Direct compris, même sans séjour.
     tb.append(el("tr", {}, el("td", {}, platformChip(p, false)), el("td", {}, s.stays), el("td", {}, s.nights),
       el("td", {}, s.stays ? (s.nights / s.stays).toLocaleString(loc(), { maximumFractionDigits: 1 }) + " " + t("nights") : "–"),
