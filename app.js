@@ -647,11 +647,14 @@ function viewList() {
     const r = it.res || {};
     const note = r.notes && !/Départ non précisé|montant compté/i.test(r.notes) ? r.notes : "";
     const reqs = msgs.filter(isReq);
-    const reqBox = (r.adults || r.children || note || reqs.length || babyNeeds(r)) && it.kind === "res" ? el("div", { class: "today-req" },
+    // Remarques saisies par le personnel lors du check-in de ce séjour.
+    const ciNotes = it.kind === "res" ? state.reports.filter((w) => w.kind === "checkin" && w.reservation_id === it.id && (w.notes || "").trim()) : [];
+    const reqBox = (r.adults || r.children || note || reqs.length || babyNeeds(r) || ciNotes.length) && it.kind === "res" ? el("div", { class: "today-req" },
       el("div", { class: "today-tag" }, "⭐ " + t("special_requests")),
       r.adults || r.children ? el("div", {}, "👥 " + t("guests_count", { a: r.adults || 0, c: r.children || 0 })) : null,
       babyNeeds(r) ? el("div", {}, babyNeeds(r)) : null,
       note ? el("div", {}, "📝 " + note) : null,
+      ...ciNotes.map((w) => el("div", {}, "🔑 " + [staffName(w.staff_id), noteText(w)].filter(Boolean).join(" : "))),
       ...reqs.slice(0, 3).map((m) => el("div", {}, "❓ " + (m.body.length > 220 ? m.body.slice(0, 220) + "…" : m.body)))) : null;
     const msgBox = msgs.length ? el("div", { class: "today-msgs" },
       el("div", { class: "today-tag" }, `💬 ${t("messages")} (${msgs.length})`),
