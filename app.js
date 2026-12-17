@@ -363,6 +363,19 @@ function viewCalendar() {
     el("p", {}, el("b", {}, t("in_house") + " : "), names(live.filter((i) => i.start <= todayStr && todayStr < i.end)))));
   const last = state.events.reduce((a, e) => (e.last_seen > a ? e.last_seen : a), "");
   wrap.append(el("p", { class: "muted small" }, last ? t("synced", { d: new Date(last).toLocaleString(loc()) }) : t("not_synced")));
+  if (isMember()) {
+    const msg = el("span", { class: "muted small" });
+    const btn = el("button", { class: "ghost", type: "button" }, "🔄 " + t("sync_now"));
+    btn.onclick = async () => {
+      btn.disabled = true; msg.textContent = t("sync_running");
+      const { error } = await sb.rpc("force_ical_sync");
+      if (error) { msg.textContent = t("sync_error") + " " + error.message; btn.disabled = false; return; }
+      // La synchro tourne côté serveur (quelques secondes) : on recharge ensuite les données.
+      await new Promise((r) => setTimeout(r, 12000));
+      try { await loadAll(); renderAll(); } catch (e) { msg.textContent = t("sync_error"); btn.disabled = false; }
+    };
+    wrap.append(el("div", { class: "sync-box" }, btn, msg));
+  }
   return wrap;
 }
 

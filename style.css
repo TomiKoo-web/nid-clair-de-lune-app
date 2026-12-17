@@ -615,3 +615,5 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 }
 /* Ordinateur : barre en haut, icône devant chaque libellé. */
 .tabs:not(.bottom) .ti { display: inline; margin-right: .35rem; }
+
+.sync-box { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .4rem 0 1rem; }
