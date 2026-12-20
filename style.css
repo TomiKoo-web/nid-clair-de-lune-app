@@ -617,3 +617,5 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 .tabs:not(.bottom) .ti { display: inline; margin-right: .35rem; }
 
 .sync-box { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .4rem 0 1rem; }
+
+.wa-row { display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center; }

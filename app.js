@@ -404,6 +404,24 @@ function notifyText(r) {
     `Tamu: ${r.guest_name || r.platform}`, `Check-in: ${fmtIdDate(r.start_date)} – Check-out: ${fmtIdDate(r.end_date)}`,
     g ? `Jumlah tamu: ${g}` : null, r.notes ? `Catatan: ${r.notes}` : null, "Terima kasih!"].filter(Boolean).join("\n");
 }
+// Message WhatsApp (indonésien) pour une tâche de travail affectée.
+function taskNotifyText(x, s) {
+  const what = x.kind === "menage" ? "Tugas kebersihan" : "Tugas pekerjaan";
+  return [`Halo ${s.name},`, `${what} di ${CFG.LISTING_NAME}.`, `Tanggal: ${fmtIdDate(x.task_date)}`,
+    x.note ? `Catatan: ${x.note}` : null, "Terima kasih!"].filter(Boolean).join("\n");
+}
+// Boutons WhatsApp pour les personnes affectées (un par personne ayant un numéro).
+function waButtons(staffIds, textFor) {
+  const out = [];
+  for (const id of staffIds) {
+    const s = state.staff.find((z) => z.id === id);
+    if (!s) continue;
+    out.push(s.phone ? el("a", { class: "btn wa small", target: "_blank", rel: "noopener",
+      href: `https://wa.me/${s.phone.replace(/\D/g, "")}?text=${encodeURIComponent(textFor(s))}` }, "💬 " + s.name)
+      : el("span", { class: "muted small" }, s.name + " : " + t("no_phone")));
+  }
+  return out;
+}
 const fmtIdDate = (s) => parse(s).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
 
 function openStay(it) {
@@ -928,6 +946,7 @@ function taskRow(x, withActions) {
       el("div", { class: "muted small" }, [x.staff_id ? "👤 " + (staffName(x.staff_id) || "?") : t("task_unassigned"), x.note].filter(Boolean).join(" · "))),
     el("div", { class: "right" },
       taskDone(x) ? el("span", { class: "badge ok" }, t("done_by", { n: taskDoneBy(x) || "?" })) : el("span", { class: "badge warn" }, t("todo")),
+      withActions && !taskDone(x) && x.staff_id ? el("span", { class: "wa-row" }, ...waButtons([x.staff_id], (s) => taskNotifyText(x, s))) : null,
       withActions && !taskDone(x) ? el("button", { class: "ghost small", onclick: async () => {
         if (!confirm(t("task_delete_confirm"))) return;
         const { error } = await sb.from("work_tasks").delete().eq("id", x.id);
@@ -994,6 +1013,8 @@ function viewWork() {
         el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)} · ${nights(r.start_date, r.end_date)} ${t("nights")}`)),
       el("div", { class: "right" }, isFinance() ? assignSelect(r) : isMenage() ? null : el("span", { class: "badge" }, r.staff_id ? "🧹 " + staffNames(r) : t("unassigned")),
         doneFor(r) ? el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))) : null,
+        isFinance() && !doneFor(r) && (r.staff_id || r.staff_id2) ? el("span", { class: "wa-row" },
+          ...waButtons([r.staff_id, r.staff_id2].filter(Boolean), (s) => notifyText({ ...r, staff_id: s.id }))) : null,
         isMember() ? el("button", { class: "link", onclick: () => openStay(it) }, "✎") : null)));
   }
   if (!upcoming.length) list.append(el("p", { class: "muted" }, isMenage() ? t("no_my_jobs") : t("no_stays")));
