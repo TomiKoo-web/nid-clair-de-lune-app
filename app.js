@@ -400,14 +400,14 @@ const staffNames = (r) => [r.staff_id, r.staff_id2].filter(Boolean).map(staffNam
 const hasStaff = (r, id) => !!id && (r.staff_id === id || r.staff_id2 === id);
 function notifyText(r) {
   const g = [r.adults ? `${r.adults} dewasa` : null, r.children ? `${r.children} anak` : null].filter(Boolean).join(", ");
-  return [`Halo ${staffName(r.staff_id) || ""},`, `Tugas kebersihan di ${CFG.LISTING_NAME}.`,
+  return [`Halo ${staffName(r.staff_id) || ""},`, `Tugas kebersihan di Villa.`,
     `Tamu: ${r.guest_name || r.platform}`, `Check-in: ${fmtIdDate(r.start_date)} – Check-out: ${fmtIdDate(r.end_date)}`,
     g ? `Jumlah tamu: ${g}` : null, r.notes ? `Catatan: ${r.notes}` : null, "Terima kasih!"].filter(Boolean).join("\n");
 }
 // Message WhatsApp (indonésien) pour une tâche de travail affectée.
 function taskNotifyText(x, s) {
   const what = x.kind === "menage" ? "Tugas kebersihan" : "Tugas pekerjaan";
-  return [`Halo ${s.name},`, `${what} di ${CFG.LISTING_NAME}.`, `Tanggal: ${fmtIdDate(x.task_date)}`,
+  return [`Halo ${s.name},`, `${what} di Villa.`, `Tanggal: ${fmtIdDate(x.task_date)}`,
     x.note ? `Catatan: ${x.note}` : null, "Terima kasih!"].filter(Boolean).join("\n");
 }
 // Boutons WhatsApp pour les personnes affectées (un par personne ayant un numéro).
