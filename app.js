@@ -2003,7 +2003,8 @@ function monthlyCompareSection(y) {
   const cur = computeYear(y).rows, prev = computeYear(y - 1).rows;
   const today = new Date();
   const lastM = y === today.getFullYear() ? today.getMonth() : y < today.getFullYear() ? 11 : -1;
-  const max = Math.max(1, ...cur.map((r, i) => (i <= lastM ? r.eur || 0 : 0)), ...prev.map((r) => r.eur || 0));
+  const estOf = (r, i) => (i <= lastM ? r.estEur || 0 : 0);
+  const max = Math.max(1, ...cur.map((r, i) => (i <= lastM ? (r.eur || 0) + estOf(r, i) : 0)), ...prev.map((r, i) => (r.eur || 0) + (r.estEur || 0)));
   const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, L = small ? 34 : 44, gw = (W - L - P) / 12, bw = gw * 0.36, base = H - 26;
   // Échelle verticale : 4 graduations « rondes » en euros.
   const rough = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rough))), step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= rough);
@@ -2017,13 +2018,16 @@ function monthlyCompareSection(y) {
   }
   const mName = (m) => new Date(2026, m, 1).toLocaleDateString(loc(), { month: "short" });
   const mLab = (m) => (small ? new Date(2026, m, 1).toLocaleDateString(loc(), { month: "narrow" }) : mName(m));
-  const colCur = "#2e7d6b", colPrev = "#9aa5b1";
+  const colCur = "#2e7d6b", colPrev = "#9aa5b1", colEst = "#e08a1e";
   let bars = grid;
   for (let m = 0; m < 12; m++) {
     const x0 = L + m * gw + gw * 0.12;
     const pv = prev[m].eur || 0, cv = m <= lastM ? cur[m].eur || 0 : 0;
+    const pe = prev[m].estEur || 0, ce = estOf(cur[m], m);
     bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(pv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(pv).toFixed(1)}" fill="${colPrev}"><title>${y - 1} · ${mName(m)} : ${fmtEUR(pv)}</title></rect>`;
+    if (pe) bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(pv + pe)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(pe).toFixed(1)}" fill="${colEst}" fill-opacity="0.55" stroke="${colEst}" stroke-dasharray="3 2"><title>${y - 1} · ${mName(m)} : ${t("est_title", { v: fmtEUR(pe) })}</title></rect>`;
     bars += `<rect x="${(x0 + bw + 2).toFixed(1)}" y="${(base - hOf(cv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(cv).toFixed(1)}" fill="${colCur}"><title>${y} · ${mName(m)} : ${fmtEUR(cv)}</title></rect>`;
+    if (ce) bars += `<rect x="${(x0 + bw + 2).toFixed(1)}" y="${(base - hOf(cv + ce)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(ce).toFixed(1)}" fill="${colEst}" fill-opacity="0.55" stroke="${colEst}" stroke-dasharray="3 2"><title>${y} · ${mName(m)} : ${t("est_title", { v: fmtEUR(ce) })}</title></rect>`;
     bars += `<text x="${(x0 + bw + 1).toFixed(1)}" y="${H - 8}" font-size="${small ? 10 : 11}" text-anchor="middle" fill="currentColor">${mLab(m)}</text>`;
   }
   const sumTo = (rows, last) => rows.slice(0, Math.max(last, 0) + 1).reduce((a, r) => a + (r.eur || 0), 0);
@@ -2034,7 +2038,8 @@ function monthlyCompareSection(y) {
   chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("monthly_compare_title", { y, p: y - 1 })}">${bars}</svg>`;
   box.append(chart,
     el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: `background:${colCur}` }), ` ${y}`,
-      el("span", { class: "pie-sw", style: `background:${colPrev}` }), ` ${y - 1}`),
+      el("span", { class: "pie-sw", style: `background:${colPrev}` }), ` ${y - 1}`,
+      cur.some((r, i) => estOf(r, i)) || prev.some((r) => r.estEur) ? [el("span", { class: "pie-sw", style: `background:${colEst};opacity:.7` }), " " + t("est_legend")] : null),
     el("p", { class: "muted small" }, t("monthly_compare_note")),
     el("p", {}, t("monthly_compare_totals", { a: fmtEUR(totCur), b: fmtEUR(totPrev), p: y - 1,
       pct: pct == null ? "–" : (pct > 0 ? "+" : "") + pct + " %" })));

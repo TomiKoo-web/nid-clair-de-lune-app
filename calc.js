@@ -86,6 +86,15 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
   const t = today ? parse(today) : null;
   // Coûts fixes : comptés jusqu'au mois en cours seulement (pas sur les mois futurs).
   const lastFixed = !t ? 11 : year < t.getFullYear() ? 11 : year > t.getFullYear() ? -1 : t.getMonth();
+  // Booking : le revenu n'arrive qu'avec la facture mensuelle (mois des départs). En attendant, on estime
+  // toutes les réservations du mois des départs = nuits × net moyen par nuit des mois déjà facturés (affiché à part, jamais compté dans les totaux).
+  const bkStays = reservations.filter((r) => r.platform === "Booking.com" && r.status !== "Annulée" && !r.is_block);
+  let invNet = 0, invNights = 0;
+  for (const inv of invoices) {
+    const n = bkStays.filter((r) => r.end_date.startsWith(inv.month.slice(0, 7))).reduce((a, r) => a + nights(r.start_date, r.end_date), 0);
+    if (n > 0) { invNet += (+inv.sales_idr || 0) - (+inv.fees_idr || 0); invNights += n; }
+  }
+  const bkPerNight = invNights ? invNet / invNights : 0;
   const rows = [];
   for (let mo = 0; mo < 12; mo++) {
     const prefix = `${year}-${String(mo + 1).padStart(2, "0")}`;
@@ -109,6 +118,11 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
       by["Booking.com"] += bk;
       comm["Booking.com"] = +inv.fees_idr || 0; commBase["Booking.com"] = bk;
       if (inv.fx_eur_idr) { eur += bk / +inv.fx_eur_idr; idrWithRate += bk; }
+    }
+    let estIdr = 0, estNights = 0;
+    if (!inv && bkPerNight) {
+      estNights = bkStays.filter((r) => r.end_date.startsWith(prefix)).reduce((a, r) => a + nights(r.start_date, r.end_date), 0);
+      estIdr = estNights * bkPerNight;
     }
     const totalIdr = PLATFORMS.reduce((a, p) => a + by[p], 0);
     const rate = idrWithRate > 0 && eur > 0 ? idrWithRate / eur : fallbackRate;
@@ -139,7 +153,7 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr;
     const netIdr = totalIdr - chargesIdr - taxIdr;
     rows.push({ month: mo, stays: nStays, nights: occ.months[mo].nights, occ: occ.months[mo].pct,
-      by, comm, commBase, totalIdr, eur, rate, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, expensesIdr, elecIdr, internetIdr,
+      by, comm, commBase, totalIdr, eur, rate, estIdr, estNights, estEur: estIdr && (rate || fallbackRate) ? estIdr / (rate || fallbackRate) : 0, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, expensesIdr, elecIdr, internetIdr,
       taxIdr, chargesIdr, netIdr, netEur: rate ? netIdr / rate : 0 });
   }
   return { rows, occupancyYear: occ.year };

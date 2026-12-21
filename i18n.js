@@ -603,3 +603,7 @@ Object.assign(window.I18N.id, { sync_now: "Sinkronkan kalender sekarang", sync_r
 Object.assign(window.I18N.fr, { rep_next: "Prochain rapport attendu vers le {d} (estimation)" });
 Object.assign(window.I18N.en, { rep_next: "Next report expected around {d} (estimate)" });
 Object.assign(window.I18N.id, { rep_next: "Laporan berikutnya diperkirakan sekitar {d} (perkiraan)" });
+
+Object.assign(window.I18N.fr, { est_legend: "Estimé (Booking, facture pas encore reçue)", est_title: "≈ {v} estimés" });
+Object.assign(window.I18N.en, { est_legend: "Estimated (Booking, invoice not received yet)", est_title: "≈ {v} estimated" });
+Object.assign(window.I18N.id, { est_legend: "Perkiraan (Booking, faktur belum diterima)", est_title: "≈ {v} perkiraan" });
