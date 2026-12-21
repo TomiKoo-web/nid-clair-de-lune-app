@@ -622,4 +622,4 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 
 .rep-next { margin: .3rem 0 .6rem; padding: .35rem .6rem; border-radius: .5rem; background: rgba(46,125,107,.1); font-size: .85rem; }
 
-.est-red { color: #c62828; font-size: .8rem; font-weight: 600; margin-top: .15rem; }
+.est-red { color: #c62828; font-size: .7rem; font-weight: 600; margin-top: .1rem; white-space: nowrap; }

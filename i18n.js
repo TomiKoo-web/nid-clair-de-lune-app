@@ -611,3 +611,7 @@ Object.assign(window.I18N.id, { est_legend: "Perkiraan (Booking, faktur belum di
 Object.assign(window.I18N.fr, { est_total: "+ estimé Booking : ≈ {idr} / ≈ {eur}" });
 Object.assign(window.I18N.en, { est_total: "+ Booking estimate: ≈ {idr} / ≈ {eur}" });
 Object.assign(window.I18N.id, { est_total: "+ perkiraan Booking: ≈ {idr} / ≈ {eur}" });
+
+Object.assign(window.I18N.fr, { est_total: "estimé Booking ≈ {eur}" });
+Object.assign(window.I18N.en, { est_total: "Booking est. ≈ {eur}" });
+Object.assign(window.I18N.id, { est_total: "perkiraan Booking ≈ {eur}" });
