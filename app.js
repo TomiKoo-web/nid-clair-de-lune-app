@@ -2239,6 +2239,21 @@ function aggMetric(rows, metric, all) {
   const sum = vals.reduce((a, b) => a + b, 0);
   return isAvgMetric(rows[0]) ? sum / vals.length : sum;
 }
+// Estimation de la prochaine réception d'un rapport, d'après le rythme des rapports déjà reçus (semaine, mois ou 30 jours).
+function nextReportDate(mine) {
+  const len = (x) => nights(x.period_start, x.period_end) + 1;
+  const regular = mine.filter((x) => len(x) <= 8 || (len(x) >= 25 && len(x) <= 32));
+  if (!regular.length) return null;
+  const last = regular.reduce((m, x) => (x.period_end > m.period_end ? x : m));
+  const L = len(last);
+  let lag = last.received_on ? nights(last.period_end, last.received_on) : 1;
+  if (lag < 0 || lag > 10) lag = L <= 8 ? 1 : 8; // date de réception peu fiable (import groupé) : valeur habituelle
+  let end = last.period_end, d;
+  const step = (e) => (L <= 8 ? addDays(e, L) : (L >= 29 && L <= 31 && last.platform === "Agoda") ? addDays(e, 30) : endOfMonth(addDays(e, 1)));
+  do { end = step(end); d = addDays(end, lag); } while (d < todayStr);
+  return d;
+}
+const endOfMonth = (s) => { const x = parse(s); return iso(new Date(x.getFullYear(), x.getMonth() + 1, 0)); };
 function platformReportsSection() {
   const box = el("div", {});
   const reps = state.platformReports || [];
@@ -2264,8 +2279,12 @@ function platformReportsSection() {
     // Carte repliable : on garde en mémoire l'état ouvert/fermé de chaque plateforme.
     const card = el("details", { class: "card rep-card", open: (state.repOpen || {})[p] !== false,
       ontoggle: (e) => { state.repOpen = { ...(state.repOpen || {}), [p]: e.currentTarget.open }; } });
+    // Période réellement couverte par les rapports comptés (du premier jour du plus ancien au dernier jour du plus récent).
+    const cover = (rows) => rows.length ? `${D(rows.map((x) => x.period_start).sort()[0], 1)} → ${D(rows.map((x) => x.period_end).sort().pop(), 1)}` : "";
     card.append(el("summary", { class: "toolbar rep-summary" }, platformChip(p, false),
-      el("span", { class: "muted small" }, t("rep_count", { n: new Set(cur.map((x) => x.period_start + x.period_end)).size }))));
+      el("span", { class: "muted small" }, t("rep_count", { n: new Set(cur.map((x) => x.period_start + x.period_end)).size }) + (cur.length ? " · " + cover(cur) : ""))));
+    const nx = nextReportDate(mine);
+    if (nx) card.append(el("div", { class: "rep-next" }, "📅 " + t("rep_next", { d: fmtDate(nx, { day: "numeric", month: "long", year: "numeric" }) })));
     if (!cur.length) {
       card.append(el("p", { class: "muted small" }, t("rep_none", { d: D(mine.map((x) => x.period_end).sort().pop(), 1) })));
       const pc = countrySection(null, p); if (pc) card.append(pc);
@@ -2288,7 +2307,9 @@ function platformReportsSection() {
         el("td", {}, el("b", {}, fmtV(v)), " ", el("span", { class: cls }, trend)), el("td", {}, fmtV(pv))));
     }
     card.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
-      el("thead", {}, el("tr", {}, ...[t("metric"), t("rep_period"), t("rep_prev")].map((h) => el("th", {}, h)))), tb)));
+      el("thead", {}, el("tr", {}, el("th", {}, t("metric")),
+        el("th", {}, t("rep_period"), el("div", { class: "muted small" }, cover(cur))),
+        el("th", {}, t("rep_prev"), el("div", { class: "muted small" }, cover(prev) || "–")))), tb)));
     const pc = countrySection(null, p); if (pc) card.append(pc);
     box.append(card);
   }

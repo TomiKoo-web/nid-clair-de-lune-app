@@ -599,3 +599,7 @@ Object.assign(window.I18N.id, { tabs_short_stats: "Statistik" });
 Object.assign(window.I18N.fr, { sync_now: "Synchroniser les calendriers maintenant", sync_running: "Synchronisation en cours… (environ 15 secondes)", sync_error: "La synchronisation a échoué :" });
 Object.assign(window.I18N.en, { sync_now: "Sync calendars now", sync_running: "Syncing… (about 15 seconds)", sync_error: "Sync failed:" });
 Object.assign(window.I18N.id, { sync_now: "Sinkronkan kalender sekarang", sync_running: "Sedang sinkronisasi… (sekitar 15 detik)", sync_error: "Sinkronisasi gagal:" });
+
+Object.assign(window.I18N.fr, { rep_next: "Prochain rapport attendu vers le {d} (estimation)" });
+Object.assign(window.I18N.en, { rep_next: "Next report expected around {d} (estimate)" });
+Object.assign(window.I18N.id, { rep_next: "Laporan berikutnya diperkirakan sekitar {d} (perkiraan)" });
