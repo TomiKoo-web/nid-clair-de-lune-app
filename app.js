@@ -2148,6 +2148,8 @@ function viewStats() {
     rows.push(...computeYear(yy).rows);
   }
   const totalRev = rows.reduce((a, r) => a + r.totalIdr, 0);
+  // Revenus Booking estimés (factures mensuelles pas encore reçues) : affichés à part, en rouge, jamais ajoutés au total réel.
+  const estTotIdr = rows.reduce((a, r) => a + (r.estIdr || 0), 0), estTotEur = rows.reduce((a, r) => a + (r.estEur || 0), 0);
   const allRatings = Object.values(st).flatMap((s) => s.ratings);
   const occ = all ? null : occupancy(state.items, y);
   const oa = all ? occupancySinceStart() : null;
@@ -2156,7 +2158,8 @@ function viewStats() {
       : kpi(t("occupancy"), fmtPct(occ.year.pct), `${occ.year.nights} ${t("nights")}`),
     kpi(t("stays"), Object.values(st).reduce((a, s) => a + s.stays, 0), ""),
     kpi(t("nights_total"), all ? oa.all : occ.year.nights, all ? t("nights_hint_all") : t("nights_hint")),
-    kpi(t("total_both"), fmtIDR(totalRev), fmtEUR(rows.reduce((a, r) => a + r.eur, 0))),
+    kpi(t("total_both"), fmtIDR(totalRev), el("span", {}, fmtEUR(rows.reduce((a, r) => a + r.eur, 0)),
+      estTotIdr ? el("div", { class: "est-red" }, t("est_total", { idr: fmtIDR(estTotIdr), eur: fmtEUR(estTotEur) })) : null)),
     kpi(t("avg_rating"), allRatings.length ? stars(allRatings.reduce((a, b) => a + b, 0) / allRatings.length) : "–", allRatings.length ? `${allRatings.length}` : "")));
   // Booking.com : pas de montant par séjour, seulement les factures mensuelles.
   // Estimation = revenu net des factures / nuits Booking des mêmes mois.

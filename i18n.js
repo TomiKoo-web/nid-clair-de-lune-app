@@ -607,3 +607,7 @@ Object.assign(window.I18N.id, { rep_next: "Laporan berikutnya diperkirakan sekit
 Object.assign(window.I18N.fr, { est_legend: "Estimé (Booking, facture pas encore reçue)", est_title: "≈ {v} estimés" });
 Object.assign(window.I18N.en, { est_legend: "Estimated (Booking, invoice not received yet)", est_title: "≈ {v} estimated" });
 Object.assign(window.I18N.id, { est_legend: "Perkiraan (Booking, faktur belum diterima)", est_title: "≈ {v} perkiraan" });
+
+Object.assign(window.I18N.fr, { est_total: "+ estimé Booking : ≈ {idr} / ≈ {eur}" });
+Object.assign(window.I18N.en, { est_total: "+ Booking estimate: ≈ {idr} / ≈ {eur}" });
+Object.assign(window.I18N.id, { est_total: "+ perkiraan Booking: ≈ {idr} / ≈ {eur}" });
