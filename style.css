@@ -623,3 +623,8 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 .rep-next { margin: .3rem 0 .6rem; padding: .35rem .6rem; border-radius: .5rem; background: rgba(46,125,107,.1); font-size: .85rem; }
 
 .est-red { color: #c62828; font-size: .7rem; font-weight: 600; margin-top: .1rem; white-space: nowrap; }
+.work-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.work-head h2{margin:0}.work-head button{white-space:nowrap;padding:.35rem .7rem}
+.tomorrow-box{border:2px solid #e8801a;background:#fff4e6;border-radius:12px;padding:.5rem .7rem;margin:.8rem 0}.tomorrow-box h3{color:#b85a00;margin:.1rem 0 .4rem}.tmr-tag{display:inline-block;background:#e8801a;color:#fff;font-weight:700;font-size:.75rem;border-radius:999px;padding:.1rem .6rem;margin:.4rem 0 .25rem}.work-rest{margin-top:.5rem}.work-rest[hidden]{display:none}
+.top { padding-top: max(.5rem, env(safe-area-inset-top)); padding-left: max(.7rem, env(safe-area-inset-left)); padding-right: max(.7rem, env(safe-area-inset-right)); }
+.foot-set { display: none; }
+@media (max-width: 640px) { .foot-set { display: flex; justify-content: center; align-items: center; gap: .6rem; padding: 0 0 5rem; } }

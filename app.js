@@ -92,7 +92,7 @@ const isMenage = () => role() === "menage";
 // Langue et textes fixes
 // =====================================================================
 function fillLangSelects() {
-  for (const sel of [$("#auth-lang"), $("#app-lang")]) {
+  for (const sel of [$("#auth-lang"), $("#app-lang"), $("#foot-lang")]) {
     sel.replaceChildren(...Object.entries(window.I18N).map(([k, v]) =>
       el("option", { value: k, selected: k === LANG }, v.lang_name)));
     sel.onchange = () => { LANG = sel.value; store.set("lang", LANG); applyStatic(); if (state.profile) renderAll(); };
@@ -117,7 +117,7 @@ function applyStatic() {
   paintThemeButtons();
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-t]").forEach((n) => (n.textContent = t(n.dataset.t)));
-  $("#auth-lang").value = LANG; $("#app-lang").value = LANG;
+  $("#auth-lang").value = LANG; $("#app-lang").value = LANG; $("#foot-lang").value = LANG;
 }
 
 // =====================================================================
@@ -722,7 +722,18 @@ function viewList() {
     for (const it of arr) list.append(stayRow(it, () => openStay(it)));
     wrap.append(el("h3", { class: "list-sep" }, title, el("span", { class: "muted small" }, ` (${arr.length})`)), list);
   };
-  section(t("upcoming"), future, "future");
+  // Demain : rappel bien visible (orange) des arrivées et départs du lendemain, donc d'une intervention.
+  const tmr = addDays(todayStr, 1);
+  const real = (i) => i.status !== "Annulée" && !i.block && i.kind !== "ical";
+  const arrT = future.filter((i) => i.start === tmr && real(i));
+  const depT = items.filter((i) => i.end === tmr && i.start <= todayStr && real(i));
+  if (arrT.length || depT.length) {
+    const box = el("section", { class: "tomorrow-box" }, el("h3", {}, "⏰ " + t("tomorrow"), el("span", { class: "muted small" }, " · " + fmtDate(tmr, { weekday: "long", day: "numeric", month: "long" }))));
+    for (const i of arrT) box.append(el("div", { class: "tmr-tag" }, "🛬 " + t("tmr_arrival")), stayRow(i, () => openStay(i)));
+    for (const i of depT) box.append(el("div", { class: "tmr-tag" }, "🛫 " + t("tmr_departure")), stayRow(i, () => openStay(i)));
+    wrap.append(box);
+  }
+  section(t("upcoming"), future.filter((i) => !arrT.includes(i)), "future");
   if (state.showPast) section(t("past_stays"), past, "past");
   return wrap;
 }
@@ -953,40 +964,48 @@ function taskRow(x, withActions) {
         if (error) alert(t("refused", { e: error.message })); else loadAll();
       } }, "🗑 " + t("delete")) : null));
 }
-function tasksSection() {
+function tasksSection(part = "open") {
   const box = el("div", {});
   const open = state.tasks.filter((x) => !taskDone(x)).sort((a, b) => a.task_date.localeCompare(b.task_date));
   const done = state.tasks.filter(taskDone).sort((a, b) => b.task_date.localeCompare(a.task_date)).slice(0, 10);
-  if (isFinance()) {
-    const f = el("form", { class: "card form" }, el("h3", {}, t("task_new")), el("div", { class: "grid" },
-      el("label", {}, t("date"), el("input", { type: "date", name: "task_date", value: todayStr, required: true })),
-      el("label", {}, t("task_kind"), el("select", { name: "kind" }, ...["menage", "autre"].map((k) => el("option", { value: k }, KIND_ICON[k] + " " + t("k_" + k))))),
-      el("label", {}, t("staff"), el("select", { name: "staff_id" }, el("option", { value: "" }, t("task_unassigned")),
-        ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name))))),
-      el("label", {}, t("task_note"), el("textarea", { name: "note", rows: 2, maxlength: 500 })));
-    const msg = el("p", { class: "msg" });
-    f.append(msg, el("button", { class: "primary", type: "submit" }, "+ " + t("task_create")));
-    f.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const row = { task_date: f.task_date.value, kind: f.kind.value, staff_id: f.staff_id.value ? +f.staff_id.value : null, note: f.note.value.trim() || null };
-      const { error } = await sb.from("work_tasks").insert(row);
-      msg.classList.toggle("ok", !error);
-      msg.textContent = error ? t("refused", { e: error.message }) : t("task_created");
-      if (!error) setTimeout(loadAll, 400);
-    });
-    box.append(f);
+  if (part === "create" && isFinance()) {
+    // Nouvelle demande : fermée par défaut, le formulaire s'ouvre dans une fenêtre.
+    const buildForm = () => {
+      const f = el("form", { class: "card form" }, el("h3", {}, t("task_new")), el("div", { class: "grid" },
+        el("label", {}, t("date"), el("input", { type: "date", name: "task_date", value: todayStr, required: true })),
+        el("label", {}, t("task_kind"), el("select", { name: "kind" }, ...["menage", "autre"].map((k) => el("option", { value: k }, KIND_ICON[k] + " " + t("k_" + k))))),
+        el("label", {}, t("staff"), el("select", { name: "staff_id" }, el("option", { value: "" }, t("task_unassigned")),
+          ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name))))),
+        el("label", {}, t("task_note"), el("textarea", { name: "note", rows: 2, maxlength: 500 })));
+      const msg = el("p", { class: "msg" });
+      f.append(msg, el("div", { class: "row" }, el("span", { class: "spacer" }),
+        el("button", { class: "ghost", type: "button", onclick: closePanel }, t("close")),
+        el("button", { class: "primary", type: "submit" }, "+ " + t("task_create"))));
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const row = { task_date: f.task_date.value, kind: f.kind.value, staff_id: f.staff_id.value ? +f.staff_id.value : null, note: f.note.value.trim() || null };
+        const { error } = await sb.from("work_tasks").insert(row);
+        if (error) return (msg.textContent = t("refused", { e: error.message }));
+        closePanel(); loadAll();
+      });
+      return f;
+    };
+    box.append(el("button", { class: "primary small", type: "button", onclick: () => openPanel(() => $("#panel-body").replaceChildren(buildForm())) }, "+ " + t("task_new_short")));
   }
-  const mine = isMenage() ? open.filter((x) => !x.staff_id || x.staff_id === state.myStaffId) : open;
-  box.append(el("h3", {}, isMenage() ? t("my_tasks") : t("tasks_title")));
-  box.append(el("div", { class: "stay-list" }, ...(mine.length ? mine.map((x) => taskRow(x, isFinance())) : [el("p", { class: "muted" }, t("task_none"))])));
-  const doneMine = isMenage() ? done.filter((x) => x.staff_id === state.myStaffId) : done;
-  if (doneMine.length) box.append(el("h3", {}, t("tasks_done")), el("div", { class: "stay-list" }, ...doneMine.map((x) => taskRow(x, false))));
+  if (part === "open") {
+    const mine = isMenage() ? open.filter((x) => !x.staff_id || x.staff_id === state.myStaffId) : open;
+    box.append(el("h3", {}, isMenage() ? t("my_tasks") : t("tasks_title")));
+    box.append(el("div", { class: "stay-list" }, ...(mine.length ? mine.map((x) => taskRow(x, isFinance())) : [el("p", { class: "muted" }, t("task_none"))])));
+  } else {
+    const doneMine = isMenage() ? done.filter((x) => x.staff_id === state.myStaffId) : done;
+    if (doneMine.length) box.append(el("h4", {}, t("tasks_done")), el("div", { class: "stay-list" }, ...doneMine.map((x) => taskRow(x, false))));
+  }
   return box;
 }
 
 function viewWork() {
   const wrap = el("section", { class: "tab" });
-  wrap.append(el("h2", {}, t("work_title")));
+  wrap.append(el("div", { class: "work-head" }, el("h2", {}, t("work_title")), tasksSection("create")));
   if (isMenage()) { const bb = bonusBanner(); if (bb) wrap.append(bb); }
   // En haut : mes interventions du mois + mon badge (clic → onglet Badges)
   if (isMenage() && state.myStaffId) {
@@ -995,7 +1014,6 @@ function viewWork() {
     const mine = (state.board || []).find((b) => b.staff_id === state.myStaffId);
     wrap.append(el("div", { class: "kpis" }, kpi(t("jobs_this_month"), n, monthName(now.getFullYear(), now.getMonth())), miniBadge(mine)));
   }
-  wrap.append(tasksSection());
   // Séjours à venir (check-in) : l'admin/associé affecte ; le ménage ne voit que les siens.
   // Un séjour dont le travail est déclaré quitte la liste à venir et passe dans « Précédentes ».
   const mine = (r) => r.status !== "Annulée" && !r.is_block && (!isMenage() || hasStaff(r, state.myStaffId));
@@ -1019,20 +1037,23 @@ function viewWork() {
   }
   if (!upcoming.length) list.append(el("p", { class: "muted" }, isMenage() ? t("no_my_jobs") : t("no_stays")));
   wrap.append(list);
+  // Formulaire « Travail accompli », juste après les check-in à venir
+  if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
+  wrap.append(workForm());
+  // Ensuite : les demandes de travail (ménage, autre).
+  wrap.append(tasksSection("open"));
+  // Tout ce qui est terminé, réuni en bas de page : demandes terminées, séjours préparés, travaux accomplis.
+  wrap.append(el("h3", {}, "✓ " + t("work_finished")));
+  wrap.append(tasksSection("done"));
   if (doneList.length) {
-    wrap.append(el("h3", {}, t("past_assigned")));
+    wrap.append(el("h4", {}, t("past_assigned")));
     wrap.append(el("div", { class: "stay-list" }, ...doneList.map((r) => el("div", { class: "stay static" },
       el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
       el("div", {}, el("div", { class: "who" }, itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
         el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)}`)),
       el("div", { class: "right" }, el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))))))));
   }
-  if (isFinance()) wrap.append(el("p", { class: "small" }, el("button", { class: "link", onclick: () => { state.tab = "badges"; renderAll(); } }, "🏆 " + t("see_badges") + " ›")));
-  // Formulaire « Travail accompli »
-  if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
-  wrap.append(workForm());
-  // Rapports récents
-  wrap.append(el("h3", {}, t("recent_reports")));
+  wrap.append(el("h4", {}, t("recent_reports")));
   const reps = state.reports.filter((x) => !isMenage() || x.staff_id === state.myStaffId).slice(0, 30);
   if (!reps.length) wrap.append(el("p", { class: "muted" }, t("no_reports")));
   for (const x of reps) {
@@ -1103,8 +1124,10 @@ function workForm(editing) {
     ...tasksOpen.map((x) => el("option", { value: x.id, "data-kind": x.kind, "data-staff": x.staff_id || "" },
       `${KIND_ICON[x.kind]} ${fmtDate(x.task_date)}${x.staff_id ? " · " + (staffName(x.staff_id) || "") : ""}${x.note ? " · " + x.note.slice(0, 40) : ""}`)));
   const kindBox = el("div", { class: "checks kind-pick" }, ...KINDS.map((k) => el("label", { class: "chip check big-chip" },
-    el("input", { type: "radio", name: "kind", value: k, checked: k === "menage", onchange: () => toggle() }), KIND_ICON[k] + " " + t("k_" + k))));
-  f.append(el("h3", {}, t("report_today")), kindBox,
+    el("input", { type: "radio", name: "kind", value: k, onchange: () => toggle() }), KIND_ICON[k] + " " + t("k_" + k))));
+  const rest = el("div", { class: "work-rest", hidden: true });
+  f.append(el("h3", {}, t("report_today")), kindBox, rest);
+  rest.append(
     el("div", { class: "grid" },
       el("label", {}, t("date"), el("input", { type: "date", name: "report_date", value: todayStr, required: true })),
       sec("arrosage", el("label", {}, t("time"), el("input", { type: "time", name: "report_time" }))),
@@ -1126,7 +1149,9 @@ function workForm(editing) {
     el("label", {}, el("span", { class: "notes-label" }, t("report_notes")), el("textarea", { name: "notes", rows: 3, maxlength: 2000 })));
   const NOTE_HINT = { menage: "notes_menage", checkin: "notes_checkin", arrosage: "notes_arrosage", autre: "notes_autre" };
   const toggle = () => {
-    const k = f.querySelector("input[name=kind]:checked")?.value || "menage";
+    const picked = f.querySelector("input[name=kind]:checked")?.value || null;
+    rest.hidden = !picked;
+    const k = picked || "menage";
     f.querySelectorAll(".kind-sec").forEach((n) => (n.hidden = !n.dataset.k.split(" ").includes(k)));
     // Ne proposer que les demandes du type choisi ; présélectionner la plus ancienne pour la personne.
     const who = String(f.staff_id?.value || "");
@@ -1142,7 +1167,7 @@ function workForm(editing) {
   if (editing) prefillReport(f, editing);
   setTimeout(() => { toggle(); stayGuests(); f.reservation_id?.addEventListener?.("change", stayGuests); f.staff_id?.addEventListener?.("change", () => { if (!editing) taskSel.value = ""; toggle(); }); });
   const msg = el("p", { class: "msg" });
-  f.append(msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
+  rest.append(msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(f);
@@ -1791,7 +1816,7 @@ function viewDaily() {
   wrap.append(el("div", { class: "kpis" },
     seeCost ? kpi(t("daily_total"), fmtIDR(total), `${list.length} ${t("items")}`) : null,
     kpi(t("to_buy_count"), open.length, open.length ? open.slice(0, 3).map((x) => x.label).join(", ") + (open.length > 3 ? "…" : "") : t("shop_empty"))));
-  wrap.append(addPurchaseForm());
+  wrap.append(el("p", {}, el("button", { class: "primary", type: "button", onclick: () => openPanel(() => $("#panel-body").replaceChildren(addPurchaseForm())) }, "➕ " + t("add_purchase_title"))));
   // À acheter
   const card = el("div", { class: "card shop" }, el("h3", {}, "🛒 " + t("shop_title") + (open.length ? ` (${open.length})` : "")));
   if (!open.length) card.append(el("p", { class: "muted small" }, t("shop_empty")));
@@ -1804,6 +1829,23 @@ function viewDaily() {
     groupBtn.disabled = n < 2; groupBtn.textContent = "🛒 " + t("shop_buy_selected", { n });
   };
   if (open.length > 1) card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_group_hint")), el("span", { class: "spacer" }), groupBtn));
+  // Envoi de la liste de courses par WhatsApp à la personne choisie (admin et associé).
+  if (isFinance() && open.length) {
+    const team = state.staff.filter((s) => s.active);
+    const sel = el("select", { "aria-label": t("shop_wa_who") }, ...team.map((s) => el("option", { value: s.id }, s.name + (s.phone ? "" : " · " + t("no_phone")))));
+    if (state.shopWaStaff && team.some((s) => s.id === state.shopWaStaff)) sel.value = state.shopWaStaff;
+    const info = el("span", { class: "muted small" });
+    const send = el("button", { class: "btn wa", type: "button", onclick: () => {
+      const s = team.find((z) => z.id === +sel.value); state.shopWaStaff = s?.id;
+      if (!s) return;
+      if (!s.phone) { info.textContent = s.name + " : " + t("no_phone"); return; }
+      const picked = [...card.querySelectorAll("input.pick:checked")].map((c) => +c.value);
+      const items = picked.length ? open.filter((x) => picked.includes(x.id)) : open;
+      const text = [`Halo ${s.name},`, "Daftar belanja untuk Villa:", ...items.map((x) => `- ${x.label}${x.note ? " (" + x.note + ")" : ""}`), "Terima kasih!"].join("\n");
+      window.open(`https://wa.me/${s.phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    } }, "💬 " + t("shop_wa_send"));
+    card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_wa_to")), sel, send, info));
+  }
   for (const x of open) card.append(el("div", { class: "shop-row" },
     open.length > 1 ? el("input", { type: "checkbox", class: "pick", value: x.id, "aria-label": x.label, onchange: refreshGroup }) : null,
     el("div", { class: "grow" }, el("div", { class: "who" }, x.label), x.note ? el("div", { class: "small" }, x.note) : null,
@@ -1854,7 +1896,7 @@ function addPurchaseForm() {
   };
   const msg = el("p", { class: "msg" });
   const btn = el("button", { class: "primary", type: "submit" }, "🛒 " + t("shop_add"));
-  f.append(msg, btn);
+  f.append(msg, el("div", { class: "row" }, el("span", { class: "spacer" }), el("button", { class: "ghost", type: "button", onclick: closePanel }, t("close")), btn));
   sync();
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1869,7 +1911,7 @@ function addPurchaseForm() {
       const { error: e2 } = await sb.rpc("validate_shopping_items", { p_ids: data.map((x) => x.id), p_cost: +f.cost.value, p_note: note, p_paid_by: f.paid_by.value || null });
       if (e2) return (msg.textContent = t("refused", { e: e2.message }));
     }
-    msg.textContent = ""; f.reset(); chips.querySelectorAll("input").forEach((c) => (c.checked = false)); sync(); loadAll();
+    closePanel(); loadAll();
   });
   return f;
 }

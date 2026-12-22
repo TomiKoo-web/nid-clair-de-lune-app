@@ -615,3 +615,20 @@ Object.assign(window.I18N.id, { est_total: "+ perkiraan Booking: ≈ {idr} / ≈
 Object.assign(window.I18N.fr, { est_total: "estimé Booking ≈ {eur}" });
 Object.assign(window.I18N.en, { est_total: "Booking est. ≈ {eur}" });
 Object.assign(window.I18N.id, { est_total: "perkiraan Booking ≈ {eur}" });
+
+Object.assign(window.I18N.fr, { shop_wa_to: "Envoyer la liste à :", shop_wa_send: "Envoyer la liste par WhatsApp", shop_wa_who: "Destinataire" });
+Object.assign(window.I18N.en, { shop_wa_to: "Send the list to:", shop_wa_send: "Send the list on WhatsApp", shop_wa_who: "Recipient" });
+Object.assign(window.I18N.id, { shop_wa_to: "Kirim daftar ke:", shop_wa_send: "Kirim daftar lewat WhatsApp", shop_wa_who: "Penerima" });
+
+Object.assign(window.I18N.fr, { task_new_btn: "Créer une demande de travail", work_finished: "Terminé" });
+Object.assign(window.I18N.en, { task_new_btn: "Create a work request", work_finished: "Done" });
+Object.assign(window.I18N.id, { task_new_btn: "Buat permintaan kerja", work_finished: "Selesai" });
+Object.assign(window.I18N.fr, { assigned: "Check-in à venir" });
+Object.assign(window.I18N.en, { assigned: "Upcoming check-ins" });
+Object.assign(window.I18N.id, { assigned: "Check-in mendatang" });
+Object.assign(window.I18N.fr, { task_new_short: "Demande" });
+Object.assign(window.I18N.en, { task_new_short: "Request" });
+Object.assign(window.I18N.id, { task_new_short: "Permintaan" });
+Object.assign(window.I18N.fr, { tomorrow: "Demain", tmr_arrival: "Arrivée demain : prévoir le check-in", tmr_departure: "Départ demain : prévoir le ménage" });
+Object.assign(window.I18N.en, { tomorrow: "Tomorrow", tmr_arrival: "Arrival tomorrow: prepare check-in", tmr_departure: "Departure tomorrow: cleaning needed" });
+Object.assign(window.I18N.id, { tomorrow: "Besok", tmr_arrival: "Tamu tiba besok: siapkan check-in", tmr_departure: "Tamu pergi besok: perlu bersih-bersih" });
