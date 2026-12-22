@@ -1799,6 +1799,31 @@ function openPurchase(p) {
 // Achats quotidiens (ménage + admin)
 // =====================================================================
 // Achat quotidien : un seul formulaire (« À acheter » ou « Payé »), la liste à acheter, puis les achats du mois.
+// Traduction en indonésien (message WhatsApp au personnel) : pastilles rapides + mots courants ; le reste reste tel quel.
+const normTxt = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+const ID_WORDS = { "savon": "sabun", "liquide vaisselle": "sabun cuci piring", "papier toilette": "tisu toilet", "papier wc": "tisu toilet", "sopalin": "tisu dapur",
+  "essuie-tout": "tisu dapur", "sucre": "gula", "sel": "garam", "poivre": "merica", "huile": "minyak goreng", "riz": "beras", "farine": "tepung", "beurre": "mentega",
+  "fromage": "keju", "yaourt": "yogurt", "the": "teh", "thé": "teh", "jus": "jus", "biere": "bir", "bière": "bir", "vin": "anggur", "bananes": "pisang", "banane": "pisang",
+  "pommes": "apel", "oranges": "jeruk", "citrons": "lemon", "tomates": "tomat", "oignons": "bawang merah", "ail": "bawang putih", "legumes": "sayuran", "légumes": "sayuran",
+  "poulet": "ayam", "poisson": "ikan", "viande": "daging", "oeufs": "telur", "œufs": "telur", "lessive": "deterjen", "eponge": "spons", "éponge": "spons", "sacs poubelle": "kantong sampah",
+  "gaz": "gas", "ampoule": "bola lampu", "piles": "baterai", "shampoing": "sampo", "dentifrice": "pasta gigi", "serviettes": "handuk", "draps": "sprei", "gros": "besar", "petit": "kecil",
+  "petits": "kecil", "grands": "besar", "bouteilles": "botol", "bouteille": "botol", "paquets": "bungkus", "paquet": "bungkus", "boites": "kotak", "boîtes": "kotak", "pour": "untuk",
+  "urgent": "mendesak", "demain": "besok", "aujourd'hui": "hari ini", "de": "", "du": "", "des": "", "et": "dan", "avec": "dengan", "sans": "tanpa", "marque": "merek", "bleu": "biru",
+  "rouge": "merah", "blanc": "putih", "noir": "hitam", "vert": "hijau", "frais": "segar", "fraiche": "segar", "fraîche": "segar", "bio": "organik", "x": "x", "eau": "air", "d'eau": "air", "cafe": "kopi", "café": "kopi", "lait": "susu", "pain": "roti", "fruits": "buah", "fruit": "buah", "confiture": "selai", "blanc": "putih", "complet": "gandum" };
+function toIndo(text) {
+  if (!text) return text;
+  const raw = String(text).trim(), n = normTxt(raw);
+  for (const lg of ["fr", "en"]) {
+    const arr = window.I18N[lg].daily_quick, idArr = window.I18N.id.daily_quick;
+    const i = arr.findIndex((q) => normTxt(q) === n);
+    if (i >= 0 && idArr[i]) return idArr[i];
+  }
+  const key = (w) => normTxt(w);
+  const dict = Object.fromEntries(Object.entries(ID_WORDS).map(([k, v]) => [key(k), v]));
+  const phrase = dict[n]; if (phrase != null && phrase !== "") return phrase;
+  return raw.split(/(\s+)/).map((w) => { if (/^\s+$/.test(w)) return w; const m = w.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u); const d = dict[key(m[2])]; return d === undefined ? w : m[1] + d + m[3]; })
+    .join("").replace(/\s{2,}/g, " ").trim();
+}
 function viewDaily() {
   const wrap = el("section", { class: "tab" });
   const seeCost = isFinance() || isMenage();
@@ -1849,7 +1874,7 @@ function viewDaily() {
       if (!s.phone) { info.textContent = s.name + " : " + t("no_phone"); return; }
       const picked = [...card.querySelectorAll("input.pick:checked")].map((c) => +c.value);
       const items = picked.length ? open.filter((x) => picked.includes(x.id)) : open;
-      const text = [`Halo ${s.name},`, "Daftar belanja untuk Villa:", ...items.map((x) => `- ${x.label}${x.note ? " (" + x.note + ")" : ""}`), "Terima kasih!"].join("\n");
+      const text = [`Halo ${s.name},`, "Daftar belanja untuk Villa:", ...items.map((x) => `- ${toIndo(x.label)}${x.note ? " (" + toIndo(x.note) + ")" : ""}`), "Terima kasih!"].join("\n");
       window.open(`https://wa.me/${s.phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     } }, "💬 " + t("shop_wa_send"));
     // 1) choisir la personne, 2) sélectionner, 3) envoyer la liste ou acheter la sélection.
