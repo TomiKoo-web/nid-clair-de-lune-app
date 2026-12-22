@@ -996,7 +996,7 @@ function tasksSection(part = "open") {
     const mine = isMenage() ? open.filter((x) => !x.staff_id || x.staff_id === state.myStaffId) : open;
     box.append(el("h3", {}, isMenage() ? t("my_tasks") : t("tasks_title")));
     box.append(el("div", { class: "stay-list" }, ...(mine.length ? mine.map((x) => taskRow(x, isFinance())) : [el("p", { class: "muted" }, t("task_none"))])));
-  } else {
+  } else if (part === "done") {
     const doneMine = isMenage() ? done.filter((x) => x.staff_id === state.myStaffId) : done;
     if (doneMine.length) box.append(el("h4", {}, t("tasks_done")), el("div", { class: "stay-list" }, ...doneMine.map((x) => taskRow(x, false))));
   }
@@ -1043,17 +1043,19 @@ function viewWork() {
   // Ensuite : les demandes de travail (ménage, autre).
   wrap.append(tasksSection("open"));
   // Tout ce qui est terminé, réuni en bas de page : demandes terminées, séjours préparés, travaux accomplis.
-  wrap.append(el("h3", {}, "✓ " + t("work_finished")));
-  wrap.append(tasksSection("done"));
+  const fin = el("details", { class: "fold" }, el("summary", {}, "✓ " + t("work_finished")));
+  wrap.append(fin);
+  fin.append(tasksSection("done"));
   if (doneList.length) {
-    wrap.append(el("h4", {}, t("past_assigned")));
-    wrap.append(el("div", { class: "stay-list" }, ...doneList.map((r) => el("div", { class: "stay static" },
+    fin.append(el("h4", {}, t("past_assigned")));
+    fin.append(el("div", { class: "stay-list" }, ...doneList.map((r) => el("div", { class: "stay static" },
       el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
       el("div", {}, el("div", { class: "who" }, itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
         el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)}`)),
       el("div", { class: "right" }, el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))))))));
   }
   wrap.append(el("h4", {}, t("recent_reports")));
+  const older = el("details", { class: "fold" }, el("summary", {}, t("older_reports")));
   const reps = state.reports.filter((x) => !isMenage() || x.staff_id === state.myStaffId).slice(0, 30);
   if (!reps.length) wrap.append(el("p", { class: "muted" }, t("no_reports")));
   for (const x of reps) {
@@ -1061,7 +1063,7 @@ function viewWork() {
     const k = x.kind || "menage";
     const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
       : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.kitchen || []).map((v) => t("kp_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
-    const box = el("div", { class: "report-box" }); wrap.append(box);
+    const box = el("div", { class: "report-box" }); (reps.indexOf(x) < 2 ? wrap : older).append(box);
     box.append(el("div", { class: "card small report" },
       el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`), res ? ` · ${res.guest_name || res.platform}` : "",
       el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
@@ -1828,7 +1830,12 @@ function viewDaily() {
     const n = card.querySelectorAll("input.pick:checked").length;
     groupBtn.disabled = n < 2; groupBtn.textContent = "🛒 " + t("shop_buy_selected", { n });
   };
-  if (open.length > 1) card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_group_hint")), el("span", { class: "spacer" }), groupBtn));
+  const allBtn = el("button", { class: "ghost small", type: "button", onclick: () => {
+    const boxes = [...card.querySelectorAll("input.pick")];
+    const all = boxes.every((c) => c.checked);
+    boxes.forEach((c) => (c.checked = !all)); refreshGroup();
+  } }, "☑ " + t("shop_select_all"));
+  if (open.length > 1) card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_group_hint")), el("span", { class: "spacer" }), allBtn, groupBtn));
   // Envoi de la liste de courses par WhatsApp à la personne choisie (admin et associé).
   if (isFinance() && open.length) {
     const team = state.staff.filter((s) => s.active);

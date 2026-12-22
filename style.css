@@ -628,3 +628,4 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 .top { padding-top: max(.5rem, env(safe-area-inset-top)); padding-left: max(.7rem, env(safe-area-inset-left)); padding-right: max(.7rem, env(safe-area-inset-right)); }
 .foot-set { display: none; }
 @media (max-width: 640px) { .foot-set { display: flex; justify-content: center; align-items: center; gap: .6rem; padding: 0 0 5rem; } }
+.fold{margin:.8rem 0}.fold>summary{cursor:pointer;font-weight:700;padding:.5rem .2rem;list-style:revert}

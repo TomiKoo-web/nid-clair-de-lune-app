@@ -632,3 +632,6 @@ Object.assign(window.I18N.id, { task_new_short: "Permintaan" });
 Object.assign(window.I18N.fr, { tomorrow: "Demain", tmr_arrival: "Arrivée demain : prévoir le check-in", tmr_departure: "Départ demain : prévoir le ménage" });
 Object.assign(window.I18N.en, { tomorrow: "Tomorrow", tmr_arrival: "Arrival tomorrow: prepare check-in", tmr_departure: "Departure tomorrow: cleaning needed" });
 Object.assign(window.I18N.id, { tomorrow: "Besok", tmr_arrival: "Tamu tiba besok: siapkan check-in", tmr_departure: "Tamu pergi besok: perlu bersih-bersih" });
+Object.assign(window.I18N.fr, { older_reports: "Rapports plus anciens", shop_select_all: "Tout sélectionner" });
+Object.assign(window.I18N.en, { older_reports: "Older reports", shop_select_all: "Select all" });
+Object.assign(window.I18N.id, { older_reports: "Laporan lama", shop_select_all: "Pilih semua" });
