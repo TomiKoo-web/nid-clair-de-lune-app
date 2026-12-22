@@ -350,7 +350,7 @@ function viewCalendar() {
       const isStart = it.start === ds || d.getDay() === 1;
       cell.append(el("button", { class: "pill" + (isStart ? "" : " cont") + (it.overlap ? " warn" : ""),
         style: `background:${COLORS[it.platform] || COLORS.Plusieurs}`, title: itemLabel(it),
-        onclick: (e) => { e.stopPropagation(); openStay(it); } }, (it.overlap ? "⚠ " : ""), isStart ? itemLabelEl(it, true) : "·"));
+        onclick: (e) => { e.stopPropagation(); openStay(it); } }, (it.overlap ? "⚠ " : ""), isStart ? itemLabelEl(it, true) : "·", hasReportNote(it) && isStart ? " 💬" : ""));
     }
     cal.append(cell);
   }
@@ -424,6 +424,26 @@ function waButtons(staffIds, textFor) {
 }
 const fmtIdDate = (s) => parse(s).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
 
+// Rapports de travail (ménage, check-in, arrosage…) rattachés à un séjour : affichés dans sa fiche, 💬 sur le calendrier s'il y a un commentaire.
+const reportsOf = (resId) => state.reports.filter((x) => x.reservation_id === resId).sort((a, b) => (a.report_date + (a.report_time || "")).localeCompare(b.report_date + (b.report_time || "")));
+const hasReportNote = (it) => it.kind === "res" && state.reports.some((x) => x.reservation_id === it.id && x.notes);
+function reportsBlock(resId) {
+  const reps = reportsOf(resId);
+  const box = el("div", {}, el("h4", {}, "🧾 " + t("stay_reports")));
+  if (!reps.length) box.append(el("p", { class: "muted small" }, t("no_reports")));
+  for (const x of reps) {
+    const k = x.kind || "menage";
+    const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
+      : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.kitchen || []).map((v) => t("kp_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
+    box.append(el("div", { class: "card small report" },
+      el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`),
+      el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
+        x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
+      items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
+      x.notes ? el("div", { class: "warn-text" }, "💬 " + noteText(x)) : null));
+  }
+  return box;
+}
 function openStay(it) {
   if (!isMember()) return openStayReadOnly(it);
   if (it.kind === "res" && it.res.is_block) return openBlock(it.res);
@@ -566,6 +586,7 @@ function openStay(it) {
         el("div", { class: "muted small" }, [m.author, m.sent_at ? new Date(m.sent_at).toLocaleString(loc()) : ""].filter(Boolean).join(" · ")),
         el("div", {}, m.body)));
       if (r.review) body.append(el("h4", {}, t("review")), el("blockquote", {}, reviewText(r)));
+      body.append(reportsBlock(it.id));
     }
   });
 }
@@ -584,6 +605,7 @@ function openStayReadOnly(it) {
       line("cleaning_by", staffNames(r) || null),
       line("status", it.status ? t("st_" + it.status) : null),
       r.notes ? el("blockquote", {}, r.notes) : null,
+      it.kind === "res" ? reportsBlock(it.id) : null,
       el("p", { class: "muted small" }, t("read_only")));
   });
 }

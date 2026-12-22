@@ -635,3 +635,6 @@ Object.assign(window.I18N.id, { tomorrow: "Besok", tmr_arrival: "Tamu tiba besok
 Object.assign(window.I18N.fr, { older_reports: "Rapports plus anciens", shop_select_all: "Tout sélectionner" });
 Object.assign(window.I18N.en, { older_reports: "Older reports", shop_select_all: "Select all" });
 Object.assign(window.I18N.id, { older_reports: "Laporan lama", shop_select_all: "Pilih semua" });
+Object.assign(window.I18N.fr, { stay_reports: "Rapports de ce séjour" });
+Object.assign(window.I18N.en, { stay_reports: "Reports for this stay" });
+Object.assign(window.I18N.id, { stay_reports: "Laporan untuk menginap ini" });
