@@ -1078,6 +1078,7 @@ function viewWork() {
             el("button", { class: "ghost", type: "button", onclick: () => renderAll() }, t("cancel_edit"))) }, "✎ " + t("edit_report")),
           el("button", { class: "ghost small", onclick: () => undoReport(x) }, "↩ " + t("undo_report"))) : null));
   }
+  if (older.children.length > 1) { older.firstChild.textContent = t("older_reports") + ` (${older.children.length - 1})`; wrap.append(older); }
   return wrap;
 }
 
@@ -1828,14 +1829,14 @@ function viewDaily() {
   } }, "🛒 " + t("shop_buy_selected", { n: 0 }));
   const refreshGroup = () => {
     const n = card.querySelectorAll("input.pick:checked").length;
-    groupBtn.disabled = n < 2; groupBtn.textContent = "🛒 " + t("shop_buy_selected", { n });
+    groupBtn.disabled = n < 1; groupBtn.textContent = "🛒 " + t("shop_buy_selected", { n });
   };
   const allBtn = el("button", { class: "ghost small", type: "button", onclick: () => {
     const boxes = [...card.querySelectorAll("input.pick")];
     const all = boxes.every((c) => c.checked);
     boxes.forEach((c) => (c.checked = !all)); refreshGroup();
   } }, "☑ " + t("shop_select_all"));
-  if (open.length > 1) card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_group_hint")), el("span", { class: "spacer" }), allBtn, groupBtn));
+  if (open.length > 1 && !isFinance()) card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_group_hint")), el("span", { class: "spacer" }), allBtn, groupBtn));
   // Envoi de la liste de courses par WhatsApp à la personne choisie (admin et associé).
   if (isFinance() && open.length) {
     const team = state.staff.filter((s) => s.active);
@@ -1851,7 +1852,8 @@ function viewDaily() {
       const text = [`Halo ${s.name},`, "Daftar belanja untuk Villa:", ...items.map((x) => `- ${x.label}${x.note ? " (" + x.note + ")" : ""}`), "Terima kasih!"].join("\n");
       window.open(`https://wa.me/${s.phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     } }, "💬 " + t("shop_wa_send"));
-    card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_wa_to")), sel, send, info));
+    // 1) choisir la personne, 2) sélectionner, 3) envoyer la liste ou acheter la sélection.
+    card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_wa_to")), sel, open.length > 1 ? allBtn : null, send, groupBtn, info));
   }
   for (const x of open) card.append(el("div", { class: "shop-row" },
     open.length > 1 ? el("input", { type: "checkbox", class: "pick", value: x.id, "aria-label": x.label, onchange: refreshGroup }) : null,
