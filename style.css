@@ -629,3 +629,7 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 .foot-set { display: none; }
 @media (max-width: 640px) { .foot-set { display: flex; justify-content: center; align-items: center; gap: .6rem; padding: 0 0 5rem; } }
 .fold{margin:.8rem 0}.fold>summary{cursor:pointer;font-weight:700;padding:.5rem .2rem;list-style:revert}
+.fold>summary{list-style:none;display:flex;align-items:center;gap:.4rem;background:var(--surface);border:1px solid var(--line-strong,#8884);border-radius:10px;padding:.55rem .8rem}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"▸";font-size:1.1rem;transition:transform .15s}
+.fold[open]>summary::before{transform:rotate(90deg)}
