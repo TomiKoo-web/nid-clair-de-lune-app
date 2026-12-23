@@ -683,6 +683,6 @@ Object.assign(window.I18N.id, { tax_estimate_note: "Tarif × pendapatan menginap
 Object.assign(window.I18N.fr, { tax_direct_line: "Réservations directes {y} déduites du calcul (non imposées) : {idr} ≈ {eur}" });
 Object.assign(window.I18N.en, { tax_direct_line: "Direct bookings {y} deducted from the calculation (not taxed): {idr} ≈ {eur}" });
 Object.assign(window.I18N.id, { tax_direct_line: "Reservasi Direct {y} dikurangkan dari perhitungan (tidak dikenai pajak): {idr} ≈ {eur}" });
-Object.assign(window.I18N.fr, { report_hint: "(à remplir par vous : choisissez ce que vous avez fait, puis validez)" });
-Object.assign(window.I18N.en, { report_hint: "(for you to fill in: choose what you did, then confirm)" });
-Object.assign(window.I18N.id, { report_hint: "(Anda yang mengisi: pilih pekerjaan yang sudah Anda lakukan, lalu kirim)" });
+Object.assign(window.I18N.fr, { report_hint: "(pour un travail fait en dehors des demandes en cours : choisissez ce que vous avez fait, puis validez)" });
+Object.assign(window.I18N.en, { report_hint: "(for work done outside the current requests: choose what you did, then confirm)" });
+Object.assign(window.I18N.id, { report_hint: "(untuk pekerjaan di luar permintaan yang sedang berjalan: pilih pekerjaan yang sudah Anda lakukan, lalu kirim)" });

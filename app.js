@@ -1110,9 +1110,9 @@ function viewWork() {
   wrap.append(list);
   // Formulaire « Travail accompli », juste après les check-in à venir
   if (isMenage() && !state.myStaffId) { wrap.append(el("p", { class: "warn-text" }, t("not_linked"))); return wrap; }
-  wrap.append(workForm());
-  // Ensuite : les demandes de travail (ménage, autre).
+  // D'abord les demandes de travail en cours (ménage, autre), puis le formulaire « Travail accompli ».
   wrap.append(tasksSection("open"));
+  wrap.append(workForm());
   // Tout ce qui est terminé, réuni en bas de page : demandes terminées, séjours préparés, travaux accomplis.
   // Terminé : demandes terminées + séjours préparés, les 2 derniers visibles, la suite sous une flèche.
   const finItems = [];
