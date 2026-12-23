@@ -440,6 +440,7 @@ function reportsBlock(resId) {
       el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
         x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
       items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
+      (x.pets || []).length ? petLine(x) : null,
       x.notes ? el("div", { class: "warn-text" }, "💬 " + noteText(x)) : null));
   }
   return box;
@@ -475,7 +476,8 @@ function openStay(it) {
       el("label", {}, t("children"), el("input", { type: "number", name: "children", min: 0, max: 20, value: r.children ?? "" })),
       el("div", { class: "checks" },
         el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "need_baby_bed", checked: !!r.need_baby_bed }), "🛏 " + t("b_lit_bebe")),
-        el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "need_high_chair", checked: !!r.need_high_chair }), "🪑 " + t("b_chaise_bebe"))),
+        el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "need_high_chair", checked: !!r.need_high_chair }), "🪑 " + t("b_chaise_bebe")),
+        el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "pets_allowed", checked: !!r.pets_allowed }), "🐾 " + t("pet_allowed"))),
       el("label", {}, t("ref"), el("input", { name: "booking_ref", value: r.booking_ref || "", maxlength: 60 })),
       el("label", {}, t("status"), el("select", { name: "status" }, ...["Reçue", "Confirmée", "Annulée"].map((s) => opt(s, t("st_" + s), r.status))))));
     // Affectation ménage
@@ -556,7 +558,7 @@ function openStay(it) {
       const num = (k) => (f[k].value === "" ? null : +f[k].value);
       const row = { platform: v("platform"), guest_name: v("guest_name"), start_date: v("start_date"), end_date: v("end_date"),
         booking_ref: v("booking_ref"), status: v("status"), notes: v("notes"), adults: num("adults"), children: num("children"),
-        need_baby_bed: !!f.need_baby_bed?.checked, need_high_chair: !!f.need_high_chair?.checked,
+        need_baby_bed: !!f.need_baby_bed?.checked, need_high_chair: !!f.need_high_chair?.checked, pets_allowed: !!f.pets_allowed?.checked,
         booker_country: v("booker_country") && /^[a-z]{2}$/i.test(v("booker_country")) ? v("booker_country").toLowerCase() : null, booker_city: v("booker_city"),
         ...(isFinance() ? { staff_id: num("staff_id"), staff_id2: num("staff_id2") } : {}) };
       if (row.staff_id2 && !row.staff_id) { row.staff_id = row.staff_id2; row.staff_id2 = null; }
@@ -665,6 +667,7 @@ function stayRow(it, onclick) {
       el("div", { class: "muted small" }, `${fmtDate(it.start)} → ${fmtDate(it.end)} · ${nights(it.start, it.end)} ${t("nights")} · ${it.platforms.join(", ")}`,
         it.kind === "res" && isEstimatedEnd(it.res) ? ` · ${t("est_departure")}` : ""),
       it.res?.staff_id ? el("div", { class: "muted small" }, `🧹 ${staffNames(it.res)}`) : null,
+      it.kind === "res" && petUnauthorized(it.id) ? el("div", { class: "warn-text small" }, "⚠ 🐾 " + t("pet_badge")) : null,
       it.res?.notes ? el("div", { class: "muted small" }, it.res.notes) : null),
     el("div", { class: "right" },
       el("span", { class: "badge" + (it.overlap ? " warn" : "") }, it.overlap ? "⚠" : t("st_" + it.status)),
@@ -771,6 +774,13 @@ const KITCHEN = ["oeufs", "pain", "cafe", "the", "confiture", "indomie", "energe
 const OUT = ["terrasse", "terrasse_arriere", "vitres"];                       // ménage : extérieur (l'arrosage a son propre type)
 const WATER = ["gazon", "arbres", "fleurs", "terrasse", "balcon_haut", "terrasse_arriere", "sdb"];
 const KINDS = ["menage", "checkin", "arrosage", "autre"];
+const petLine = (x) => {
+  const ok = !!state.reservations.find((r) => r.id === x.reservation_id)?.pets_allowed;
+  const names = x.pets.map((p) => PET_ICON[p] + " " + t("pet_" + p)).join(", ");
+  return el("div", { class: ok ? "muted" : "warn-text" }, (ok ? "🐾 " : "⚠ 🐾 ") + names + (ok ? " · " + t("pet_allowed") : " · " + t("pet_warning")));
+};
+const petUnauthorized = (resId) => state.reports.some((w) => w.reservation_id === resId && (w.pets || []).length) && !state.reservations.find((r) => r.id === resId)?.pets_allowed;
+const PETS = ["chat", "chien", "autre"], PET_ICON = { chat: "🐱", chien: "🐶", autre: "🐾" };
 const KIND_ICON = { menage: "🧹", checkin: "🔑", arrosage: "💧", autre: "🔧" };
 
 // Affectation d'un séjour : réservée à l'admin et à l'associé.
@@ -1101,6 +1111,7 @@ function viewWork() {
       el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
         x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
       items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
+      (x.pets || []).length ? petLine(x) : null,
       x.notes ? el("div", { class: "warn-text" }, "⚠ " + noteText(x),
         !(x.notes_i18n || {})[loc().slice(0, 2)] ? el("a", { class: "small", style: "margin-left:.5rem", target: "_blank", rel: "noopener noreferrer",
           href: `https://translate.google.com/?sl=auto&tl=${loc().slice(0, 2)}&text=${encodeURIComponent(x.notes)}&op=translate` }, t("translate") + " ↗") : null) : null,
@@ -1125,7 +1136,7 @@ function prefillReport(f, x) {
   set("reservation_id", x.reservation_id ?? ""); set("task_id", x.task_id ?? ""); set("adults", x.adults); set("children", x.children); set("notes", x.notes);
   if (k === "menage") { radio("villa_state", x.villa_state); radio("guest_mood_m", x.guest_mood);
     check("cleaning", x.cleaning); check("outdoor_m", x.outdoor); }
-  if (k === "checkin") radio("guest_mood_c", x.guest_mood);
+  if (k === "checkin") { radio("guest_mood_c", x.guest_mood); check("pets", x.pets); }
   if (k === "arrosage") { check("water", x.outdoor); const p = f.querySelector('input[name="prune"]'); if (p) p.checked = (x.outdoor || []).includes("taille"); }
   check("beds", x.beds); check("kitchen", x.kitchen);
 }
@@ -1169,13 +1180,17 @@ function workForm(editing) {
       isMenage() ? el("input", { type: "hidden", name: "staff_id", value: state.myStaffId }) :
         el("label", {}, t("staff"), el("select", { name: "staff_id", required: true }, ...state.staff.filter((s) => s.active).map((s) => el("option", { value: s.id }, s.name)))),
       sec("checkin", el("label", {}, t("stay"), staySel("reservation_id")), guestsInfo),
+      sec("checkin", el("label", {}, t("adults"), el("input", { type: "number", name: "adults", min: 0, max: 20, inputmode: "numeric" })),
+        el("label", {}, t("children"), el("input", { type: "number", name: "children", min: 0, max: 20, inputmode: "numeric" }))),
       sec("menage autre", el("label", {}, t("task_link"), taskSel))),
     // Ménage
     sec("menage", el("h4", {}, t("villa_state")), radio("villa_state", VS, "vs_"),
       el("h4", {}, t("cleaning")), check("cleaning", CLEAN, "c_"),
       el("h4", {}, t("outdoor")), check("outdoor_m", OUT, "o_")),
     // Check-in : préparation de la villa avant l'arrivée des voyageurs
-    sec("checkin", el("h4", {}, t("beds")), check("beds", BEDS, "b_"), el("h4", {}, t("kitchen_prep")), check("kitchen", KITCHEN, "kp_"),
+    sec("checkin", el("h4", {}, "🐾 " + t("pets")), el("div", { class: "checks" }, ...PETS.map((v) => el("label", { class: "chip check" }, el("input", { type: "checkbox", name: "pets", value: v }), PET_ICON[v] + " " + t("pet_" + v)))),
+      el("p", { class: "warn-text small pet-warn", hidden: true }, "⚠ " + t("pet_warning")),
+      el("h4", {}, t("beds")), check("beds", BEDS, "b_"), el("h4", {}, t("kitchen_prep")), check("kitchen", KITCHEN, "kp_"),
       el("h4", {}, t("travellers_opt")), radio("guest_mood_c", GM, "gm_")),
     // Arrosage
     sec("arrosage", el("h4", {}, t("watered_zones")), check("water", WATER, "w_"),
@@ -1200,7 +1215,11 @@ function workForm(editing) {
     f.querySelector(".notes-label").textContent = t(NOTE_HINT[k]);
   };
   if (editing) prefillReport(f, editing);
-  setTimeout(() => { toggle(); stayGuests(); f.reservation_id?.addEventListener?.("change", stayGuests); f.staff_id?.addEventListener?.("change", () => { if (!editing) taskSel.value = ""; toggle(); }); });
+  const stayAllows = () => !!state.reservations.find((x) => x.id === +(f.reservation_id?.value || 0))?.pets_allowed;
+  const petWarn = () => { const w = f.querySelector(".pet-warn"); if (w) w.hidden = !f.querySelector('input[name="pets"]:checked') || stayAllows(); };
+  f.addEventListener("change", (e) => { if (e.target.name === "pets") petWarn(); });
+  const fillGuests = () => { const r = stayGuests(); if (!r || editing) return; f.adults.value = r.adults ?? ""; f.children.value = r.children ?? ""; };
+  setTimeout(() => { toggle(); stayGuests(); petWarn(); f.reservation_id?.addEventListener?.("change", fillGuests); f.reservation_id?.addEventListener?.("change", petWarn); f.reservation_id?.addEventListener?.("change", stayGuests); f.staff_id?.addEventListener?.("change", () => { if (!editing) taskSel.value = ""; toggle(); }); });
   const msg = el("p", { class: "msg" });
   rest.append(msg, el("button", { class: "primary", type: "submit" }, "✓ " + t("send_report")));
   f.addEventListener("submit", async (e) => {
@@ -1212,7 +1231,7 @@ function workForm(editing) {
       kitchen: [], reservation_id: null, task_id: kind === "menage" || kind === "autre" ? num("task_id") : null, report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
     if (kind === "checkin" && !num("reservation_id")) { msg.classList.remove("ok"); msg.textContent = t("checkin_needs_stay"); return; }
     if (kind === "menage") Object.assign(row, { villa_state: fd.get("villa_state") || null, cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor_m") });
-    if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), adults: stayGuests()?.adults ?? null, children: stayGuests()?.children ?? null, beds: fd.getAll("beds"), kitchen: fd.getAll("kitchen"), guest_mood: fd.get("guest_mood_c") || null });
+    if (kind === "checkin") Object.assign(row, { reservation_id: num("reservation_id"), adults: num("adults") ?? stayGuests()?.adults ?? null, children: num("children") ?? stayGuests()?.children ?? null, pets: fd.getAll("pets"), beds: fd.getAll("beds"), kitchen: fd.getAll("kitchen"), guest_mood: fd.get("guest_mood_c") || null });
     if (kind === "arrosage") Object.assign(row, { report_time: fd.get("report_time") || null, outdoor: [...fd.getAll("water"), ...fd.getAll("prune")] });
     // Une déclaration par séjour et par type (ou par personne, date et type sans séjour) : on met à jour si elle existe, sinon on crée.
     let target = editing ? editing.id : null;
@@ -1227,7 +1246,7 @@ function workForm(editing) {
     const { error } = target ? await sb.from("work_reports").update(row).eq("id", target)
       : await sb.from("work_reports").insert(row);
     msg.classList.toggle("ok", !error);
-    msg.textContent = error ? t("refused", { e: error.message }) : t("report_saved");
+    msg.textContent = error ? t("refused", { e: error.message }) : t("report_saved") + (kind === "checkin" && fd.getAll("pets").length && !stayAllows() ? " · ⚠ " + t("pet_warning") : "");
     if (!error) setTimeout(loadAll, 600);
   });
   return f;
