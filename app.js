@@ -1326,41 +1326,42 @@ function viewRevenue() {
     el("label", { class: "inline" }, el("input", { type: "checkbox", checked: flt.hideEmpty, onchange: (e) => { flt.hideEmpty = e.target.checked; renderAll(); } }), t("hide_empty")),
     (flt.from !== 0 || flt.to !== 11 || flt.hideEmpty) ? el("button", { class: "link", onclick: () => { state.revFilter = null; renderAll(); } }, t("clear_filters")) : null,
     el("span", { class: "spacer" }), colBox));
-  // Tableau (en-têtes déplaçables à la souris)
-  const ths = visible.map((c) => {
-    const th = el("th", { draggable: "true", class: "drag", title: t("drag_hint") }, c.h);
-    th.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", c.k); th.classList.add("dragging"); });
-    th.addEventListener("dragend", () => th.classList.remove("dragging"));
-    th.addEventListener("dragover", (e) => { e.preventDefault(); th.classList.add("drop"); });
-    th.addEventListener("dragleave", () => th.classList.remove("drop"));
-    th.addEventListener("drop", (e) => {
-      e.preventDefault(); const from = e.dataTransfer.getData("text/plain"); if (!from || from === c.k) return;
-      pr.order.splice(pr.order.indexOf(from), 1); pr.order.splice(pr.order.indexOf(c.k), 0, from);
-      saveColPrefs(pr); renderAll();
-    });
-    return th;
-  });
-  const tb = el("tbody");
-  for (const r of shown) tb.append(el("tr", {}, el("td", {}, monthName(y, r.month)),
-    ...visible.map((c) => {
-      if (c.v2) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))));
-      const raw = +c.v(r) || 0;
-      // Colonnes en IDR : on ajoute l'équivalent en euros (taux du mois).
-      if (!["stays", "occ"].includes(c.k) && raw && (r.rate || state.fallbackRate)) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(raw)), el("b", {}, fmtEUR(raw / (r.rate || state.fallbackRate)))));
-      return el("td", {}, c.f(c.v(r)));
-    })));
-  if (!shown.length) tb.append(el("tr", {}, el("td", { colspan: visible.length + 1, class: "muted" }, t("no_rows"))));
+  // Tableau retourné : les mois en colonnes, les informations en lignes, la colonne « Total » à droite
+  // (l'ordre des lignes se règle dans « Colonnes »).
   const tot = (c) => c.tot ? c.tot(shown) : shown.reduce((a, r) => a + (+c.v(r) || 0), 0);
-  wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev" },
-    el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...ths)), tb,
-    el("tfoot", {}, el("tr", {}, el("td", {}, t("total")), ...visible.map((c) => {
-      if (c.v2) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(tot(c))), el("b", {}, c.f2(shown.reduce((a, r) => a + (+c.v2(r) || 0), 0)))));
-      // Colonnes en IDR : on ajoute l'équivalent en euros (taux moyen de la sélection : brut IDR / brut EUR).
-      const money = !["stays", "occ"].includes(c.k);
-      const gI = shown.reduce((a, r) => a + (+r.totalIdr || 0), 0), gE = shown.reduce((a, r) => a + (+r.eur || 0), 0);
-      const rate = gE > 0 ? gI / gE : state.fallbackRate, v = tot(c);
-      return money && v && rate ? el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(v)), el("b", {}, fmtEUR(v / rate)))) : el("td", {}, c.f(v));
-    }))))));
+  const gI = shown.reduce((a, r) => a + (+r.totalIdr || 0), 0), gE = shown.reduce((a, r) => a + (+r.eur || 0), 0);
+  const avgRate = gE > 0 ? gI / gE : state.fallbackRate;
+  const money = (c) => !["stays", "occ"].includes(c.k);
+  const cell = (c, r) => {
+    if (c.v2) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))));
+    const raw = +c.v(r) || 0;
+    if (money(c) && raw && (r.rate || state.fallbackRate)) return el("td", {}, el("span", { class: "two" }, el("span", {}, c.f(raw)), el("b", {}, fmtEUR(raw / (r.rate || state.fallbackRate)))));
+    return el("td", {}, c.f(c.v(r)));
+  };
+  const totCell = (c) => {
+    if (c.v2) return el("td", { class: "totc" }, el("span", { class: "two" }, el("span", {}, c.f(tot(c))), el("b", {}, c.f2(shown.reduce((a, r) => a + (+c.v2(r) || 0), 0)))));
+    const v = tot(c);
+    return money(c) && v && avgRate ? el("td", { class: "totc" }, el("span", { class: "two" }, el("span", {}, c.f(v)), el("b", {}, fmtEUR(v / avgRate)))) : el("td", { class: "totc" }, c.f(v));
+  };
+  // Fenêtre de 3 mois, décalée d'un mois à chaque clic sur une flèche.
+  const WIN = 3, maxS = Math.max(0, shown.length - WIN);
+  let s0 = state.revWin;
+  if (s0 == null || state.revWinY !== y) {
+    const ci = shown.findIndex((r) => r.month === now.getMonth());
+    s0 = y === now.getFullYear() && ci >= 0 ? ci - (WIN - 1) : maxS;
+  }
+  s0 = Math.max(0, Math.min(maxS, s0)); state.revWin = s0; state.revWinY = y;
+  const win = shown.slice(s0, s0 + WIN);
+  const tb = el("tbody");
+  for (const c of visible) tb.append(el("tr", {}, el("th", { class: "rowh", scope: "row" }, c.h), ...win.map((r) => cell(c, r)), totCell(c)));
+  if (!shown.length) tb.append(el("tr", {}, el("td", { colspan: 2, class: "muted" }, t("no_rows"))));
+  const go = (d) => { state.revWin = Math.max(0, Math.min(maxS, s0 + d)); renderAll(); };
+  wrap.append(el("div", { class: "rev-nav" },
+    el("button", { class: "ghost", disabled: s0 <= 0, "aria-label": "‹", onclick: () => go(-1) }, "‹"),
+    el("b", {}, win.length ? (win.length > 1 ? `${monthName(y, win[0].month)} → ${monthName(y, win[win.length - 1].month)}` : monthName(y, win[0].month)) : ""),
+    el("button", { class: "ghost", disabled: s0 >= maxS, "aria-label": "›", onclick: () => go(1) }, "›")));
+  wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev revt" },
+    el("thead", {}, el("tr", {}, el("th", {}, ""), ...win.map((r) => el("th", {}, monthName(y, r.month))), el("th", { class: "totc" }, t("rev_total_sel")))), tb)));
   // Commissions par plateforme
   const commTb = el("tbody");
   for (const p of PLATFORMS.filter((p) => p !== "Direct")) {
@@ -2251,7 +2252,7 @@ function forecastSection() {
     nts += occupancy(state.items, yy).months[mo].nights;
   }
   const adr = nts ? rev / nts : 0;
-  const box = el("section", { class: "card" }, el("h3", {}, "🔮 " + t("fc_title")));
+  const box = el("section", { class: "card fc-card" }, el("h3", {}, "🔮 " + t("fc_title")));
   if (!adr) { box.append(el("p", { class: "muted" }, t("fc_nodata"))); return box; }
   const stays = state.reservations.filter((r) => r.status !== "Annulée" && !r.is_block);
   const avgOcc = nts / 365;
@@ -2278,22 +2279,22 @@ function forecastSection() {
     data.push({ d, booked: booked / rate, extra: extraNights * adr / rate, nightsB: bookedNights.size, extraNights, days, refPct });
   }
   const max = Math.max(1, ...data.map((x) => x.booked + x.extra));
-  const small = window.innerWidth < 600, W = small ? 340 : 640, H = 190, base = H - 26, gw = (W - 20) / 3, bw = Math.min(90, gw * 0.5);
-  const hOf = (v) => (base - 16) * v / max;
+  const small = window.innerWidth < 600, W = small ? 340 : 640, H = 105, base = H - 20, gw = (W - 20) / 3, bw = Math.min(70, gw * 0.45);
+  const hOf = (v) => (base - 14) * v / max;
   let bars = "";
   data.forEach((x, i) => {
     const x0 = 10 + i * gw + (gw - bw) / 2;
     bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.booked).toFixed(1)}" fill="#2e7d6b"/>`;
     if (x.extra) bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked + x.extra)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.extra).toFixed(1)}" fill="#e08a1e" fill-opacity="0.35" stroke="#e08a1e" stroke-dasharray="4 3"/>`;
-    bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor">${x.d.toLocaleDateString(loc(), { month: "long" })}</text>`;
+    bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${H - 6}" font-size="10" text-anchor="middle" fill="currentColor">${x.d.toLocaleDateString(loc(), { month: "long" })}</text>`;
     bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${(base - hOf(x.booked + x.extra) - 4).toFixed(1)}" font-size="10" text-anchor="middle" fill="currentColor">${Math.round(x.booked / 10) * 10}–${Math.round((x.booked + x.extra) / 10) * 10} €</text>`;
   });
   const chart = el("div", { class: "mc-wrap" }); chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("fc_title")}">${bars}</svg>`;
   box.append(chart,
     el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: "background:#2e7d6b" }), " " + t("fc_booked"),
       el("span", { class: "pie-sw", style: "background:#e08a1e;opacity:.5" }), " " + t("fc_hope")),
-    ...data.map((x) => el("p", { class: "small" }, el("b", {}, x.d.toLocaleDateString(loc(), { month: "long", year: "numeric" }) + " : "),
-      t("fc_line", { n: x.nightsB, d: x.days, lo: fmtEUR(x.booked), hi: fmtEUR(x.booked + x.extra), e: x.extraNights, o: Math.round(x.refPct * 100) }))),
+    ...data.map((x) => el("p", { class: "small" }, el("b", {}, x.d.toLocaleDateString(loc(), { month: "short" }) + " : "),
+      t("fc_line", { n: x.nightsB, d: x.days, lo: Math.round(x.booked) + " €", hi: Math.round(x.booked + x.extra) + " €", e: x.extraNights, o: Math.round(x.refPct * 100) }))),
     el("p", { class: "muted small" }, t("fc_note", { adr: fmtEUR(adr / rate) })));
   return box;
 }
@@ -2381,8 +2382,8 @@ function viewStats() {
       el("thead", {}, el("tr", {}, ...[t("year"), t("stays"), t("nights"), t("occupancy"), t("total_idr"), t("net_after"), t("net_after_eur")].map((h) => el("th", {}, h)))), tby)));
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
-  if (isFinance()) wrap.append(forecastSection());
   if (!all) wrap.append(monthlyCompareSection(y));
+  if (isFinance()) wrap.append(forecastSection());
   wrap.append(countrySection(state.countryAll === false ? (state.countryYear || new Date().getFullYear()) : null));
   wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));
   wrap.append(foldSection("gmb", t("gmb_title"), gmbSection(all ? null : y)));

@@ -650,3 +650,9 @@ Object.assign(window.I18N.id, { fc_title: "Prakiraan 3 bulan ke depan", fc_nodat
 Object.assign(window.I18N.fr, { see_more: "Voir la suite", fc_line: "{n} nuits réservées sur {d} · entre {lo} et {hi} (jusqu'à {e} nuit(s) de plus, selon {o} % d'occupation habituelle)" });
 Object.assign(window.I18N.en, { see_more: "See more" });
 Object.assign(window.I18N.id, { see_more: "Lihat selanjutnya" });
+Object.assign(window.I18N.fr, { rev_total_sel: "Total (mois choisis)" });
+Object.assign(window.I18N.en, { rev_total_sel: "Total (selected months)" });
+Object.assign(window.I18N.id, { rev_total_sel: "Total (bulan dipilih)" });
+Object.assign(window.I18N.fr, { fc_line: "{n}/{d} nuits · {lo} à {hi}", fc_note: "Indicatif (≈ {adr} la nuit, occupation de l'an dernier)." });
+Object.assign(window.I18N.en, { fc_line: "{n}/{d} nights · {lo} to {hi}", fc_note: "Indicative (≈ {adr}/night, last year's occupancy)." });
+Object.assign(window.I18N.id, { fc_line: "{n}/{d} malam · {lo} s/d {hi}", fc_note: "Perkiraan (≈ {adr}/malam, hunian tahun lalu)." });
