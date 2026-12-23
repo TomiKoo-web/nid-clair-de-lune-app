@@ -686,3 +686,6 @@ Object.assign(window.I18N.id, { tax_direct_line: "Reservasi Direct {y} dikurangk
 Object.assign(window.I18N.fr, { report_hint: "(pour un travail fait en dehors des demandes en cours : choisissez ce que vous avez fait, puis validez)" });
 Object.assign(window.I18N.en, { report_hint: "(for work done outside the current requests: choose what you did, then confirm)" });
 Object.assign(window.I18N.id, { report_hint: "(untuk pekerjaan di luar permintaan yang sedang berjalan: pilih pekerjaan yang sudah Anda lakukan, lalu kirim)" });
+Object.assign(window.I18N.fr, { est_legend: "Prévisionnel Booking", fc_ly: "Niveau de l'an dernier (déjà dépassé)", fc_ly_tip: "L'an dernier : {v}" });
+Object.assign(window.I18N.en, { est_legend: "Booking forecast", fc_ly: "Last year's level (already exceeded)", fc_ly_tip: "Last year: {v}" });
+Object.assign(window.I18N.id, { est_legend: "Prakiraan Booking", fc_ly: "Level tahun lalu (sudah terlampaui)", fc_ly_tip: "Tahun lalu: {v}" });

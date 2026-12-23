@@ -2347,7 +2347,8 @@ function forecastSection() {
     let freeFuture = 0;
     for (let x = first; x < last; x = addDays(x, 1)) if (x >= todayIso && !bookedNights.has(x)) freeFuture++;
     const extraNights = Math.max(0, Math.min(freeFuture, Math.round(refPct * days) - bookedNights.size));
-    data.push({ d, booked: booked / rate, extra: extraNights * adr / rate, nightsB: bookedNights.size, extraNights, days, refPct });
+    const lyRow = computeYear(yy - 1).rows[mo], lyEur = (lyRow.eur || 0) + (lyRow.estEur || 0);
+    data.push({ d, booked: booked / rate, extra: extraNights * adr / rate, nightsB: bookedNights.size, extraNights, days, refPct, lyEur });
   }
   const max = Math.max(1, ...data.map((x) => x.booked + x.extra));
   const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, L = small ? 34 : 44, gw = (W - L - P) / 12, bw = gw * 0.62, base = H - 26;
@@ -2366,12 +2367,15 @@ function forecastSection() {
     bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.booked).toFixed(1)}" fill="#2e7d6b"><title>${tip}</title></rect>`;
     if (x.extra) bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked + x.extra)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.extra).toFixed(1)}" fill="#4f7fd9" fill-opacity="0.45" stroke="#4f7fd9" stroke-dasharray="3 2"><title>${tip}</title></rect>`;
     bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${H - 8}" font-size="${small ? 10 : 11}" text-anchor="middle" fill="currentColor">${mn}</text>`;
+    if (x.lyEur > 0 && x.booked > x.lyEur) { const yl = (base - hOf(x.lyEur)).toFixed(1); bars += `<line x1="${(x0 - 3).toFixed(1)}" x2="${(x0 + bw + 3).toFixed(1)}" y1="${yl}" y2="${yl}" stroke="#f2b705" stroke-width="2.5" stroke-dasharray="4 2"><title>${t("fc_ly_tip", { v: fmtEUR(x.lyEur) })}</title></line>`; }
   });
+  const anyLy = data.some((x) => x.lyEur > 0 && x.booked > x.lyEur);
   const chart = el("div", { class: "mc-wrap" }); chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("fc_title")}">${bars}</svg>`;
   const totB = data.reduce((q, x) => q + x.booked, 0), totH = data.reduce((q, x) => q + x.booked + x.extra, 0);
   box.append(chart,
     el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: "background:#2e7d6b" }), " " + t("fc_booked"),
-      el("span", { class: "pie-sw", style: "background:#4f7fd9;opacity:.6" }), " " + t("fc_hope")),
+      el("span", { class: "pie-sw", style: "background:#4f7fd9;opacity:.6" }), " " + t("fc_hope"),
+      ...(anyLy ? [el("span", { class: "pie-sw", style: "background:#f2b705;height:3px;align-self:center" }), " " + t("fc_ly")] : [])),
     el("p", {}, t("fc_total", { lo: fmtEUR(totB), hi: fmtEUR(totH) })),
     el("p", { class: "muted small" }, t("fc_note", { adr: fmtEUR(adr / rate) })));
   return box;
