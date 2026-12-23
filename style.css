@@ -642,3 +642,5 @@ table.revt td,table.revt th{white-space:nowrap}
 table.revt .totc{border-left:2px solid var(--line-strong);font-weight:700;background:color-mix(in srgb,var(--surface) 92%,#2e7d6b)}
 .rev-nav{display:flex;align-items:center;justify-content:center;gap:1rem;margin:.6rem 0}.rev-nav button{min-width:2.6rem;font-size:1.2rem}
 .fc-card .mc-wrap{max-width:520px}.fc-card p.small{font-size:.9rem}
+
+.roll-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.roll-head h3{margin:0;font-size:1rem;text-align:center;flex:1}

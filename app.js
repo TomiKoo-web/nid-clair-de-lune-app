@@ -2343,6 +2343,63 @@ function forecastSection() {
     el("p", { class: "muted small" }, t("fc_note", { adr: fmtEUR(adr / rate) })));
   return box;
 }
+// Revenus mensuels sur 12 mois glissants (le mois actuel en dernier), comparés aux mêmes mois un an avant ;
+// la flèche de droite fait défiler vers la prévision des 12 prochains mois (même tableau).
+function rollingSection() {
+  const now0 = new Date(), cy = now0.getFullYear(), cm = now0.getMonth();
+  const fin = isFinance();
+  state.rollView = fin ? state.rollView || 0 : 0;
+  const box = el("section", { class: "card" });
+  const go = (v) => { state.rollView = v; box.replaceWith(rollingSection()); };
+  const head = (title) => el("div", { class: "roll-head" },
+    el("button", { class: "ghost small", type: "button", disabled: !fin || state.rollView === 0, "aria-label": "‹", onclick: () => go(0) }, "‹"),
+    el("h3", {}, title),
+    el("button", { class: "ghost small", type: "button", disabled: !fin || state.rollView === 1, "aria-label": "›", onclick: () => go(1) }, "›"));
+  if (state.rollView === 1) {
+    const fc = forecastSection();
+    fc.querySelector("h3")?.remove();
+    box.append(head("🔮 " + t("roll_title_fc")), ...fc.childNodes);
+    return box;
+  }
+  const data = [];
+  for (let k = 11; k >= 0; k--) {
+    const d = new Date(cy, cm - k, 1), yy = d.getFullYear(), mo = d.getMonth();
+    data.push({ d, cur: computeYear(yy).rows[mo], prev: computeYear(yy - 1).rows[mo] });
+  }
+  const max = Math.max(1, ...data.map((x) => (x.cur.eur || 0) + (x.cur.estEur || 0)), ...data.map((x) => (x.prev.eur || 0) + (x.prev.estEur || 0)));
+  const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, L = small ? 34 : 44, gw = (W - L - P) / 12, bw = gw * 0.36, base = H - 26;
+  const rough = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rough))), step = [1, 2, 2.5, 5, 10].map((q) => q * mag).find((v) => v >= rough);
+  const top = Math.ceil(max / step) * step;
+  const hOf = (v) => (base - 10) * (v / top);
+  const lab = (v) => (v >= 1000 ? (v / 1000).toLocaleString(loc(), { maximumFractionDigits: 1 }) + " k€" : Math.round(v) + " €");
+  const colCur = "#2e7d6b", colPrev = "#9aa5b1", colEst = "#e08a1e";
+  let bars = "";
+  for (let v = 0; v <= top + 1e-6; v += step) {
+    const yy = (base - hOf(v)).toFixed(1);
+    bars += `<line x1="${L}" x2="${W - P}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity="${v === 0 ? 0.45 : 0.15}"/><text x="${L - 4}" y="${(+yy + 3.5).toFixed(1)}" font-size="${small ? 9 : 10}" text-anchor="end" fill="currentColor" fill-opacity="0.75">${lab(v)}</text>`;
+  }
+  data.forEach((x, i) => {
+    const x0 = L + i * gw + gw * 0.12, yy = x.d.getFullYear();
+    const mn = x.d.toLocaleDateString(loc(), { month: small ? "narrow" : "short" }), full = x.d.toLocaleDateString(loc(), { month: "long" });
+    const pv = x.prev.eur || 0, cv = x.cur.eur || 0, pe = x.prev.estEur || 0, ce = x.cur.estEur || 0;
+    bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(pv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(pv).toFixed(1)}" fill="${colPrev}"><title>${full} ${yy - 1} : ${fmtEUR(pv)}</title></rect>`;
+    if (pe) bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(pv + pe)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(pe).toFixed(1)}" fill="${colEst}" fill-opacity="0.55" stroke="${colEst}" stroke-dasharray="3 2"><title>${full} ${yy - 1} : ${t("est_title", { v: fmtEUR(pe) })}</title></rect>`;
+    bars += `<rect x="${(x0 + bw + 2).toFixed(1)}" y="${(base - hOf(cv)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(cv).toFixed(1)}" fill="${colCur}"><title>${full} ${yy} : ${fmtEUR(cv)}</title></rect>`;
+    if (ce) bars += `<rect x="${(x0 + bw + 2).toFixed(1)}" y="${(base - hOf(cv + ce)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(ce).toFixed(1)}" fill="${colEst}" fill-opacity="0.55" stroke="${colEst}" stroke-dasharray="3 2"><title>${full} ${yy} : ${t("est_title", { v: fmtEUR(ce) })}</title></rect>`;
+    bars += `<text x="${(x0 + bw + 1).toFixed(1)}" y="${H - 8}" font-size="${small ? 10 : 11}" text-anchor="middle" fill="currentColor">${mn}</text>`;
+  });
+  const totCur = data.reduce((q, x) => q + (x.cur.eur || 0), 0), totPrev = data.reduce((q, x) => q + (x.prev.eur || 0), 0);
+  const pct = totPrev ? Math.round((totCur / totPrev - 1) * 100) : null;
+  const chart = el("div", { class: "mc-wrap" });
+  chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("roll_title")}">${bars}</svg>`;
+  box.append(head(t("roll_title")), chart,
+    el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: `background:${colCur}` }), " " + t("roll_cur"),
+      el("span", { class: "pie-sw", style: `background:${colPrev}` }), " " + t("roll_prev"),
+      data.some((x) => x.cur.estEur || x.prev.estEur) ? [el("span", { class: "pie-sw", style: `background:${colEst};opacity:.7` }), " " + t("est_legend")] : null),
+    el("p", {}, t("roll_totals", { a: fmtEUR(totCur), b: fmtEUR(totPrev), pct: pct == null ? "–" : (pct > 0 ? "+" : "") + pct + " %" })),
+    fin ? el("p", { class: "muted small" }, t("roll_hint")) : null);
+  return box;
+}
 function viewStats() {
   const y = state.year, all = !!state.statsAll;
   const wrap = el("section", { class: "tab" });
@@ -2427,8 +2484,7 @@ function viewStats() {
       el("thead", {}, el("tr", {}, ...[t("year"), t("stays"), t("nights"), t("occupancy"), t("total_idr"), t("net_after"), t("net_after_eur")].map((h) => el("th", {}, h)))), tby)));
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
-  if (!all) wrap.append(monthlyCompareSection(y));
-  if (isFinance()) wrap.append(forecastSection());
+  wrap.append(rollingSection());
   wrap.append(countrySection(state.countryAll === false ? (state.countryYear || new Date().getFullYear()) : null));
   wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));
   wrap.append(foldSection("gmb", t("gmb_title"), gmbSection(all ? null : y)));
