@@ -633,3 +633,7 @@ table.rev td .two { display: flex; flex-direction: column; gap: .05rem; line-hei
 .fold>summary::-webkit-details-marker{display:none}
 .fold>summary::before{content:"▸";font-size:1.1rem;transition:transform .15s}
 .fold[open]>summary::before{transform:rotate(90deg)}
+table.charges .rowh{text-align:left;font-weight:600;white-space:normal;min-width:6.5rem;position:sticky;left:0;background:var(--surface);z-index:1}
+table.charges td,table.charges th{white-space:nowrap}
+table.charges .tot-row td,table.charges .tot-row th{border-top:2px solid var(--line-strong);font-weight:700}
+table.charges td.cur,table.charges th.cur{background:color-mix(in srgb,var(--accent,#2e7d6b) 10%,transparent)}

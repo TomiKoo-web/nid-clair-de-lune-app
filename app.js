@@ -1460,9 +1460,12 @@ function viewCharges() {
   const all = state.chgAll || y !== curY;
   const months = all ? rows.filter((r) => y < curY || r.month <= curM) : rows.filter((r) => r.month === curM || r.month === curM - 1);
   const visible = cols.filter((c) => !hidden.includes(c.k) && (c.keep || rows.some((r) => +c.v(r))));
+  // Tableau retourné : les mois en colonnes, les informations en lignes, le total en bas.
+  const mlist = [...months].reverse();
   const tb = el("tbody");
-  for (const r of [...months].reverse()) tb.append(el("tr", { class: r.month === curM && y === curY ? "cur" : "" },
-    el("td", {}, monthName(y, r.month)), ...visible.map((c) => el("td", { class: c.c ? "num-c" : "" }, c.v2 ? el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))) : c.b ? el("b", {}, c.f(c.v(r))) : c.f(c.v(r))))));
+  for (const c of visible) tb.append(el("tr", { class: c.keep ? "tot-row" : "" },
+    el("th", { class: "rowh", scope: "row" }, c.h),
+    ...mlist.map((r) => el("td", { class: (c.c ? "num-c " : "") + (r.month === curM && y === curY ? "cur" : "") }, c.v2 ? el("span", { class: "two" }, el("span", {}, c.f(c.v(r))), el("b", {}, c.f2(c.v2(r)))) : c.f(c.v(r))))));
   const picker = el("details", { class: "colpick" }, el("summary", {}, "☰ " + t("columns")), el("div", { class: "colpanel" },
     ...cols.filter((c) => !c.keep).map((c) => el("label", { class: "inline colrow" }, el("input", { type: "checkbox", checked: !hidden.includes(c.k), onchange: (e) => {
       hidden = e.target.checked ? hidden.filter((x) => x !== c.k) : [...hidden, c.k];
@@ -1470,7 +1473,7 @@ function viewCharges() {
     } }), c.h)), el("p", { class: "muted small" }, t("zero_cols_hidden"))));
   wrap.append(el("div", { class: "filters" }, el("h3", {}, t("charges_by_month")), el("span", { class: "spacer" }), picker),
     el("div", { class: "table-wrap" }, el("table", { class: "rev charges" },
-      el("thead", {}, el("tr", {}, el("th", {}, t("month")), ...visible.map((c) => el("th", {}, c.h)))), tb)));
+      el("thead", {}, el("tr", {}, el("th", {}, ""), ...mlist.map((r) => el("th", { class: r.month === curM && y === curY ? "cur" : "" }, monthName(y, r.month))))), tb)));
   if (y === curY) wrap.append(el("button", { class: "link history-toggle", onclick: () => { state.chgAll = !state.chgAll; renderAll(); } },
     state.chgAll ? "▴ " + t("hide_history") : "▾ " + t("show_history")));
   // Estimation de l'impôt : taux saisi en bas (Hypothèses), appliqué au revenu brut du mois.
