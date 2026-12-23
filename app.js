@@ -2252,12 +2252,12 @@ function forecastSection() {
     nts += occupancy(state.items, yy).months[mo].nights;
   }
   const adr = nts ? rev / nts : 0;
-  const box = el("section", { class: "card fc-card" }, el("h3", {}, "🔮 " + t("fc_title")));
+  const box = el("section", { class: "card" }, el("h3", {}, "🔮 " + t("fc_title")));
   if (!adr) { box.append(el("p", { class: "muted" }, t("fc_nodata"))); return box; }
   const stays = state.reservations.filter((r) => r.status !== "Annulée" && !r.is_block);
   const avgOcc = nts / 365;
   const data = [];
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 12; k++) {
     const d = new Date(cy, cm + k, 1), yy = d.getFullYear(), mo = d.getMonth();
     const days = new Date(yy, mo + 1, 0).getDate();
     const first = iso(d), last = iso(new Date(yy, mo + 1, 1));
@@ -2279,22 +2279,29 @@ function forecastSection() {
     data.push({ d, booked: booked / rate, extra: extraNights * adr / rate, nightsB: bookedNights.size, extraNights, days, refPct });
   }
   const max = Math.max(1, ...data.map((x) => x.booked + x.extra));
-  const small = window.innerWidth < 600, W = small ? 340 : 640, H = 105, base = H - 20, gw = (W - 20) / 3, bw = Math.min(70, gw * 0.45);
-  const hOf = (v) => (base - 14) * v / max;
+  const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, L = small ? 34 : 44, gw = (W - L - P) / 12, bw = gw * 0.62, base = H - 26;
+  const rough = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rough))), step = [1, 2, 2.5, 5, 10].map((q) => q * mag).find((v) => v >= rough);
+  const top = Math.ceil(max / step) * step;
+  const hOf = (v) => (base - 10) * (v / top);
+  const lab = (v) => (v >= 1000 ? (v / 1000).toLocaleString(loc(), { maximumFractionDigits: 1 }) + " k€" : Math.round(v) + " €");
   let bars = "";
+  for (let v = 0; v <= top + 1e-6; v += step) {
+    const yy = (base - hOf(v)).toFixed(1);
+    bars += `<line x1="${L}" x2="${W - P}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity="${v === 0 ? 0.45 : 0.15}"/><text x="${L - 4}" y="${(+yy + 3.5).toFixed(1)}" font-size="${small ? 9 : 10}" text-anchor="end" fill="currentColor" fill-opacity="0.7">${lab(v)}</text>`;
+  }
   data.forEach((x, i) => {
-    const x0 = 10 + i * gw + (gw - bw) / 2;
-    bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.booked).toFixed(1)}" fill="#2e7d6b"/>`;
-    if (x.extra) bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked + x.extra)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.extra).toFixed(1)}" fill="#e08a1e" fill-opacity="0.35" stroke="#e08a1e" stroke-dasharray="4 3"/>`;
-    bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${H - 6}" font-size="10" text-anchor="middle" fill="currentColor">${x.d.toLocaleDateString(loc(), { month: "long" })}</text>`;
-    bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${(base - hOf(x.booked + x.extra) - 4).toFixed(1)}" font-size="10" text-anchor="middle" fill="currentColor">${Math.round(x.booked / 10) * 10}–${Math.round((x.booked + x.extra) / 10) * 10} €</text>`;
+    const x0 = L + i * gw + (gw - bw) / 2, mn = x.d.toLocaleDateString(loc(), { month: small ? "narrow" : "short" });
+    const tip = `${x.d.toLocaleDateString(loc(), { month: "long", year: "numeric" })} : ${fmtEUR(x.booked)} → ${fmtEUR(x.booked + x.extra)}`;
+    bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.booked).toFixed(1)}" fill="#2e7d6b"><title>${tip}</title></rect>`;
+    if (x.extra) bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked + x.extra)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.extra).toFixed(1)}" fill="#4f7fd9" fill-opacity="0.45" stroke="#4f7fd9" stroke-dasharray="3 2"><title>${tip}</title></rect>`;
+    bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${H - 8}" font-size="${small ? 10 : 11}" text-anchor="middle" fill="currentColor">${mn}</text>`;
   });
   const chart = el("div", { class: "mc-wrap" }); chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("fc_title")}">${bars}</svg>`;
+  const totB = data.reduce((q, x) => q + x.booked, 0), totH = data.reduce((q, x) => q + x.booked + x.extra, 0);
   box.append(chart,
     el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: "background:#2e7d6b" }), " " + t("fc_booked"),
-      el("span", { class: "pie-sw", style: "background:#e08a1e;opacity:.5" }), " " + t("fc_hope")),
-    ...data.map((x) => el("p", { class: "small" }, el("b", {}, x.d.toLocaleDateString(loc(), { month: "short" }) + " : "),
-      t("fc_line", { n: x.nightsB, d: x.days, lo: Math.round(x.booked) + " €", hi: Math.round(x.booked + x.extra) + " €", e: x.extraNights, o: Math.round(x.refPct * 100) }))),
+      el("span", { class: "pie-sw", style: "background:#4f7fd9;opacity:.6" }), " " + t("fc_hope")),
+    el("p", {}, t("fc_total", { lo: fmtEUR(totB), hi: fmtEUR(totH) })),
     el("p", { class: "muted small" }, t("fc_note", { adr: fmtEUR(adr / rate) })));
   return box;
 }

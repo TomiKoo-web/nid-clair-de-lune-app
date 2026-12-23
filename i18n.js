@@ -656,3 +656,6 @@ Object.assign(window.I18N.id, { rev_total_sel: "Total (bulan dipilih)" });
 Object.assign(window.I18N.fr, { fc_line: "{n}/{d} nuits · {lo} à {hi}", fc_note: "Indicatif (≈ {adr} la nuit, occupation de l'an dernier)." });
 Object.assign(window.I18N.en, { fc_line: "{n}/{d} nights · {lo} to {hi}", fc_note: "Indicative (≈ {adr}/night, last year's occupancy)." });
 Object.assign(window.I18N.id, { fc_line: "{n}/{d} malam · {lo} s/d {hi}", fc_note: "Perkiraan (≈ {adr}/malam, hunian tahun lalu)." });
+Object.assign(window.I18N.fr, { fc_title: "Prévision des 12 prochains mois", fc_total: "Sur 12 mois : déjà réservé {lo}, jusqu'à {hi} avec l'occupation habituelle.", fc_note: "Indicatif : ≈ {adr} la nuit en moyenne, occupation des mêmes mois l'an dernier. Avec un an de données, c'est une fourchette." });
+Object.assign(window.I18N.en, { fc_title: "Next 12 months forecast", fc_total: "Over 12 months: {lo} booked, up to {hi} at usual occupancy.", fc_note: "Indicative: ≈ {adr}/night average, last year's occupancy for the same months. With one year of data, it is a range." });
+Object.assign(window.I18N.id, { fc_title: "Prakiraan 12 bulan ke depan", fc_total: "Selama 12 bulan: sudah dipesan {lo}, hingga {hi} dengan hunian biasa.", fc_note: "Perkiraan: ≈ {adr}/malam, hunian bulan yang sama tahun lalu. Dengan data satu tahun, ini hanya kisaran." });
