@@ -429,23 +429,26 @@ const reportsOf = (resId) => state.reports.filter((x) => x.reservation_id === re
 const hasReportNote = (it) => it.kind === "res" && state.reports.some((x) => x.reservation_id === it.id && x.notes);
 // Commentaire d'un rapport : horodaté, et traduit automatiquement dans la langue de l'interface (puis mémorisé).
 const tr_pending = new Set();
-function noteBlock(x, icon) {
+// Traduit automatiquement la remarque d'une déclaration dans la langue de l'interface (une fois, puis mémorisée).
+function translateNote(x, onDone) {
   const lg = loc().slice(0, 2);
+  if ((x.notes_i18n || {})[lg] || !x.notes || tr_pending.has(x.id + lg)) return;
+  tr_pending.add(x.id + lg);
+  fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(x.notes.slice(0, 450))}&langpair=Autodetect|${lg}`)
+    .then((r) => r.json()).then(async (j) => {
+      let out = j?.responseData?.translatedText;
+      if (!out || j.responseStatus && +j.responseStatus !== 200 || /MYMEMORY|QUERY LENGTH|INVALID/i.test(out)) return;
+      out = out.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+      x.notes_i18n = { ...(x.notes_i18n || {}), [lg]: out };
+      onDone?.(out);
+      try { await sb.from("work_reports").update({ notes_i18n: x.notes_i18n }).eq("id", x.id); } catch {}
+    }).catch(() => {}).finally(() => tr_pending.delete(x.id + lg));
+}
+function noteBlock(x, icon) {
   const txt = el("span", {}, icon + " " + noteText(x));
   const box = el("div", { class: "warn-text" }, txt,
     x.created_at ? el("div", { class: "muted small" }, "🕒 " + fmtStamp(x.created_at)) : null);
-  if (!(x.notes_i18n || {})[lg] && x.notes && !tr_pending.has(x.id + lg)) {
-    tr_pending.add(x.id + lg);
-    fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(x.notes.slice(0, 450))}&langpair=Autodetect|${lg}`)
-      .then((r) => r.json()).then(async (j) => {
-        let out = j?.responseData?.translatedText;
-        if (!out || j.responseStatus && +j.responseStatus !== 200 || /MYMEMORY|QUERY LENGTH|INVALID/i.test(out)) return;
-        out = out.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-        txt.textContent = icon + " " + out;
-        x.notes_i18n = { ...(x.notes_i18n || {}), [lg]: out };
-        try { await sb.from("work_reports").update({ notes_i18n: x.notes_i18n }).eq("id", x.id); } catch {}
-      }).catch(() => {}).finally(() => tr_pending.delete(x.id + lg));
-  }
+  translateNote(x, (out) => { txt.textContent = icon + " " + out; });
   return box;
 }
 function reportCard(x, editable) {
@@ -742,13 +745,13 @@ function viewList() {
     const note = r.notes && !/Départ non précisé|montant compté/i.test(r.notes) ? r.notes : "";
     const reqs = msgs.filter(isReq);
     // Remarques saisies par le personnel lors du check-in de ce séjour.
-    const ciNotes = it.kind === "res" ? state.reports.filter((w) => w.kind === "checkin" && w.reservation_id === it.id && (w.notes || "").trim()) : [];
+    const ciNotes = it.kind === "res" ? state.reports.filter((w) => w.reservation_id === it.id && (w.notes || "").trim()) : [];
     const reqBox = (r.adults || r.children || note || reqs.length || babyNeeds(r) || ciNotes.length) && it.kind === "res" ? el("div", { class: "today-req" },
       el("div", { class: "today-tag" }, "⭐ " + t("special_requests")),
       r.adults || r.children ? el("div", {}, "👥 " + t("guests_count", { a: r.adults || 0, c: r.children || 0 })) : null,
       babyNeeds(r) ? el("div", {}, babyNeeds(r)) : null,
       note ? el("div", {}, "📝 " + note) : null,
-      ...ciNotes.map((w) => el("div", {}, "🔑 " + [staffName(w.staff_id), noteText(w)].filter(Boolean).join(" : "))),
+      ...ciNotes.map((w) => { const d = el("div", {}, (KIND_ICON[w.kind || "menage"] || "🔑") + " " + [staffName(w.staff_id), noteText(w)].filter(Boolean).join(" : ")); translateNote(w, (out) => { d.textContent = (KIND_ICON[w.kind || "menage"] || "🔑") + " " + [staffName(w.staff_id), out].filter(Boolean).join(" : "); }); return d; }),
       ...reqs.slice(0, 3).map((m) => el("div", {}, "❓ " + (m.body.length > 220 ? m.body.slice(0, 220) + "…" : m.body)))) : null;
     const msgBox = msgs.length ? el("div", { class: "today-msgs" },
       el("div", { class: "today-tag" }, `💬 ${t("messages")} (${msgs.length})`),
@@ -1091,7 +1094,7 @@ function viewWork() {
   const upcoming = state.reservations.filter((r) => mine(r) && r.end_date >= addDays(todayStr, -2) && !doneFor(r))
     .sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 30);
   const doneList = state.reservations.filter((r) => mine(r) && doneFor(r) && r.start_date <= todayStr)
-    .sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 10);
+    .sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 30);
   wrap.append(el("h3", {}, isMenage() ? t("my_jobs") : t("assigned")));
   const list = el("div", { class: "stay-list" });
   for (const r of upcoming) {
@@ -1130,35 +1133,19 @@ function viewWork() {
       el("div", {}, el("div", { class: "who" }, `${KIND_ICON.arrosage} ${t("k_arrosage")} · ${fmtDate(w.report_date)}`),
         el("div", { class: "muted small" }, "👤 " + (staffName(w.staff_id) || "?"))),
       el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done")))) });
+  // Déclarations qui ne sont rattachées à aucune ligne ci-dessus : une ligne « terminé » à part.
+  const shownRes = new Set(doneList.map((r) => r.id)), shownTask = new Set(state.tasks.filter(taskDone).map((x) => x.id));
+  for (const w of state.reports.filter((w) => (!isMenage() || w.staff_id === state.myStaffId) && !(w.kind === "arrosage" && !w.reservation_id && !w.task_id)
+    && !(w.reservation_id && shownRes.has(w.reservation_id)) && !(w.task_id && shownTask.has(w.task_id))))
+    finItems.push({ date: w.report_date, node: el("div", { class: "stay", style: "cursor:pointer", onclick: () => openReports(t("k_" + (w.kind || "menage")), [w]) }, el("span", { class: "bar", style: "background:#2e7d6b" }),
+      el("div", {}, el("div", { class: "who" }, `${KIND_ICON[w.kind || "menage"]} ${t("k_" + (w.kind || "menage"))} · ${fmtDate(w.report_date)}`),
+        el("div", { class: "muted small" }, "👤 " + (staffName(w.staff_id) || "?"))),
+      el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done")))) });
   finItems.sort((p, q) => q.date.localeCompare(p.date));
   wrap.append(el("h3", {}, "✓ " + t("work_finished")));
   wrap.append(el("div", { class: "stay-list" }, ...(finItems.length ? finItems.slice(0, 2).map((x) => x.node) : [el("p", { class: "muted" }, t("no_reports"))])));
   if (finItems.length > 2) wrap.append(el("details", { class: "fold" }, el("summary", {}, t("see_more") + ` (${finItems.length - 2})`),
     el("div", { class: "stay-list" }, ...finItems.slice(2).map((x) => x.node))));
-  wrap.append(el("h4", {}, t("recent_reports")));
-  const older = el("details", { class: "fold" }, el("summary", {}, t("older_reports")));
-  const reps = state.reports.filter((x) => !isMenage() || x.staff_id === state.myStaffId).slice(0, 30);
-  if (!reps.length) wrap.append(el("p", { class: "muted" }, t("no_reports")));
-  for (const x of reps) {
-    const res = state.reservations.find((r) => r.id === x.reservation_id);
-    const k = x.kind || "menage";
-    const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
-      : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.kitchen || []).map((v) => t("kp_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
-    const box = el("div", { class: "report-box" }); (reps.indexOf(x) < 2 ? wrap : older).append(box);
-    box.append(el("div", { class: "card small report" },
-      el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`), res ? ` · ${res.guest_name || res.platform}` : "",
-      el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
-        x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
-      items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
-      (x.pets || []).length ? petLine(x) : null,
-      x.notes ? noteBlock(x, "⚠") : null,
-      (isFinance() || (x.staff_id === state.myStaffId && x.report_date >= addDays(todayStr, -7)))
-        ? el("div", { class: "row" },
-          el("button", { class: "ghost small", onclick: () => box.replaceChildren(el("h3", {}, t("edit_report_title")), workForm(x),
-            el("button", { class: "ghost", type: "button", onclick: () => renderAll() }, t("cancel_edit"))) }, "✎ " + t("edit_report")),
-          el("button", { class: "ghost small", onclick: () => undoReport(x) }, "↩ " + t("undo_report"))) : null));
-  }
-  if (older.children.length > 1) { older.firstChild.textContent = t("older_reports") + ` (${older.children.length - 1})`; wrap.append(older); }
   return wrap;
 }
 
