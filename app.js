@@ -427,23 +427,40 @@ const fmtIdDate = (s) => parse(s).toLocaleDateString("id-ID", { weekday: "long",
 // Rapports de travail (ménage, check-in, arrosage…) rattachés à un séjour : affichés dans sa fiche, 💬 sur le calendrier s'il y a un commentaire.
 const reportsOf = (resId) => state.reports.filter((x) => x.reservation_id === resId).sort((a, b) => (a.report_date + (a.report_time || "")).localeCompare(b.report_date + (b.report_time || "")));
 const hasReportNote = (it) => it.kind === "res" && state.reports.some((x) => x.reservation_id === it.id && x.notes);
-function reportsBlock(resId) {
+function reportCard(x, editable) {
+  const k = x.kind || "menage";
+  const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
+    : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.kitchen || []).map((v) => t("kp_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
+  const box = el("div", { class: "report-box" });
+  const canEdit = editable && (isFinance() || (x.staff_id === state.myStaffId && x.report_date >= addDays(todayStr, -7)));
+  box.append(el("div", { class: "card small report" },
+    el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`),
+    el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
+      x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
+    items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
+    (x.pets || []).length ? petLine(x) : null,
+    x.notes ? el("div", { class: "warn-text" }, "💬 " + noteText(x)) : null,
+    canEdit ? el("div", { class: "row" },
+      el("button", { class: "ghost small", onclick: () => box.replaceChildren(el("h3", {}, t("edit_report_title")), workForm(x),
+        el("button", { class: "ghost", type: "button", onclick: () => renderAll() }, t("cancel_edit"))) }, "✎ " + t("edit_report")),
+      el("button", { class: "ghost small", onclick: () => undoReport(x) }, "↩ " + t("undo_report"))) : null));
+  return box;
+}
+function reportsBlock(resId, editable) {
   const reps = reportsOf(resId);
   const box = el("div", {}, el("h4", {}, "🧾 " + t("stay_reports")));
   if (!reps.length) box.append(el("p", { class: "muted small" }, t("no_reports")));
-  for (const x of reps) {
-    const k = x.kind || "menage";
-    const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
-      : [...(x.beds || []).map((v) => t("b_" + v)), ...(x.kitchen || []).map((v) => t("kp_" + v)), ...(x.cleaning || []).map((v) => t("c_" + v)), ...(x.outdoor || []).map((v) => t("o_" + v))];
-    box.append(el("div", { class: "card small report" },
-      el("b", {}, `${KIND_ICON[k]} ${t("k_" + k)} · ${fmtDate(x.report_date)}${x.report_time ? " " + x.report_time : ""} · ${staffName(x.staff_id) || ""}`),
-      el("div", {}, [x.villa_state ? t("vs_" + x.villa_state) : null, x.guest_mood ? t("gm_" + x.guest_mood) : null,
-        x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
-      items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
-      (x.pets || []).length ? petLine(x) : null,
-      x.notes ? el("div", { class: "warn-text" }, "💬 " + noteText(x)) : null));
-  }
+  for (const x of reps) box.append(reportCard(x, editable));
   return box;
+}
+// Ouvre le détail (modifiable) des rapports d'un travail terminé.
+function openReports(title, reps) {
+  openPanel(() => {
+    const body = $("#panel-body"); body.replaceChildren(el("h3", {}, title));
+    const live = reps.map((x) => state.reports.find((w) => w.id === x.id)).filter(Boolean);
+    if (!live.length) body.append(el("p", { class: "muted" }, t("no_reports")));
+    for (const x of live) body.append(reportCard(x, true));
+  });
 }
 function openStay(it) {
   if (!isMember()) return openStayReadOnly(it);
@@ -588,7 +605,7 @@ function openStay(it) {
         el("div", { class: "muted small" }, [m.author, m.sent_at ? new Date(m.sent_at).toLocaleString(loc()) : ""].filter(Boolean).join(" · ")),
         el("div", {}, m.body)));
       if (r.review) body.append(el("h4", {}, t("review")), el("blockquote", {}, reviewText(r)));
-      body.append(reportsBlock(it.id));
+      body.append(reportsBlock(it.id, true));
     }
   });
 }
@@ -607,7 +624,7 @@ function openStayReadOnly(it) {
       line("cleaning_by", staffNames(r) || null),
       line("status", it.status ? t("st_" + it.status) : null),
       r.notes ? el("blockquote", {}, r.notes) : null,
-      it.kind === "res" ? reportsBlock(it.id) : null,
+      it.kind === "res" ? reportsBlock(it.id, true) : null,
       el("p", { class: "muted small" }, t("read_only")));
   });
 }
@@ -1079,7 +1096,7 @@ function viewWork() {
   const finItems = [];
   for (const x of state.tasks.filter(taskDone).filter((x) => !isMenage() || x.staff_id === state.myStaffId))
     finItems.push({ date: x.task_date, node: taskRow(x, false) });
-  for (const r of doneList) finItems.push({ date: r.start_date, node: el("div", { class: "stay static" },
+  for (const r of doneList) finItems.push({ date: r.start_date, node: el("div", { class: "stay", style: "cursor:pointer", onclick: () => openReports(r.guest_name || r.platform, reportsOf(r.id)) },
     el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
     el("div", {}, el("div", { class: "who" }, [...new Set(state.reports.filter((w) => w.reservation_id === r.id).map((w) => w.kind || "menage"))].map((k) => KIND_ICON[k] + " " + t("k_" + k)).join(" · ") + " · ",
       itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
@@ -1087,7 +1104,7 @@ function viewWork() {
     el("div", { class: "right" }, el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))))) });
   // Arrosages déclarés (sans séjour ni demande) : 💧
   for (const w of state.reports.filter((w) => w.kind === "arrosage" && !w.reservation_id && !w.task_id && (!isMenage() || w.staff_id === state.myStaffId)))
-    finItems.push({ date: w.report_date, node: el("div", { class: "stay static" }, el("span", { class: "bar", style: "background:#2e7d6b" }),
+    finItems.push({ date: w.report_date, node: el("div", { class: "stay", style: "cursor:pointer", onclick: () => openReports(t("k_arrosage"), [w]) }, el("span", { class: "bar", style: "background:#2e7d6b" }),
       el("div", {}, el("div", { class: "who" }, `${KIND_ICON.arrosage} ${t("k_arrosage")} · ${fmtDate(w.report_date)}`),
         el("div", { class: "muted small" }, "👤 " + (staffName(w.staff_id) || "?"))),
       el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done")))) });
