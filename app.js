@@ -2399,6 +2399,8 @@ function rollingSection() {
     const d = new Date(cy, cm - k, 1), yy = d.getFullYear(), mo = d.getMonth();
     data.push({ d, cur: computeYear(yy).rows[mo], prev: computeYear(yy - 1).rows[mo] });
   }
+  const y0 = data[0].d.getFullYear(), y1 = data[data.length - 1].d.getFullYear();
+  const lblCur = y0 === y1 ? `${y1}` : `${y0}/${y1}`, lblPrev = y0 === y1 ? `${y1 - 1}` : `${y0 - 1}/${y1 - 1}`;
   const max = Math.max(1, ...data.map((x) => (x.cur.eur || 0) + (x.cur.estEur || 0)), ...data.map((x) => (x.prev.eur || 0) + (x.prev.estEur || 0)));
   const small = window.innerWidth < 600, W = small ? 340 : 640, H = small ? 200 : 240, P = small ? 4 : 8, L = small ? 34 : 44, gw = (W - L - P) / 12, bw = gw * 0.36, base = H - 26;
   const rough = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rough))), step = [1, 2, 2.5, 5, 10].map((q) => q * mag).find((v) => v >= rough);
@@ -2426,8 +2428,8 @@ function rollingSection() {
   const chart = el("div", { class: "mc-wrap" });
   chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("roll_title")}">${bars}</svg>`;
   box.append(head(t("roll_title")), chart,
-    el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: `background:${colCur}` }), " " + t("roll_cur"),
-      el("span", { class: "pie-sw", style: `background:${colPrev}` }), " " + t("roll_prev"),
+    el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: `background:${colCur}` }), " " + lblCur,
+      el("span", { class: "pie-sw", style: `background:${colPrev}` }), " " + lblPrev,
       data.some((x) => x.cur.estEur || x.prev.estEur) ? [el("span", { class: "pie-sw", style: `background:${colEst};opacity:.7` }), " " + t("est_legend")] : null),
     el("p", {}, t("roll_totals", { a: fmtEUR(totCur), b: fmtEUR(totPrev), pct: pct == null ? "–" : (pct > 0 ? "+" : "") + pct + " %" })),
     fin ? el("p", { class: "muted small" }, t("roll_hint")) : null);
