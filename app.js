@@ -2463,17 +2463,21 @@ function viewStats() {
   // Occupation : par mois (une année) ou par année (depuis le début)
   wrap.append(el("h3", {}, all ? t("occ_by_year") : t("occ_by_month")));
   const bars = el("div", { class: "bars" });
-  const series = all ? years.map((yy) => ({ lab: String(yy), pct: occupancy(state.items, yy).year.pct }))
+  // Années à venir qui ont déjà des réservations (ex. 2027) : affichées aussi, en « déjà réservé ».
+  const lastBooked = Math.max(0, ...state.reservations.filter((r) => !r.is_block && r.status !== "Annulée").map((r) => +r.end_date.slice(0, 4)));
+  const occYears = [...years]; for (let q = now.getFullYear() + 1; q <= lastBooked; q++) occYears.push(q);
+  const series = all ? occYears.map((yy) => ({ lab: String(yy) + (yy > now.getFullYear() ? "*" : ""), pct: occupancy(state.items, yy).year.pct }))
     : occ.months.map((m, i) => ({ lab: monthName(y, i).slice(0, 3), pct: m.pct }));
   series.forEach((m) => bars.append(el("div", { class: "barcol", title: fmtPct(m.pct) },
     el("div", { class: "barval" }, Math.round(m.pct * 100) + "%"),
     el("div", { class: "barfill", style: `height:${Math.max(2, m.pct * 100)}%` }),
     el("div", { class: "barlab" }, m.lab))));
   wrap.append(bars);
+  if (all && occYears.length > years.length) wrap.append(el("p", { class: "muted small" }, "* " + t("occ_future_note")));
   if (all) {
     // Récapitulatif par année
     const tby = el("tbody");
-    for (const yy of years) {
+    for (const yy of occYears) {
       const r = computeYear(yy).rows, o = occupancy(state.items, yy).year;
       const ps = platformStats(state.reservations, state.finances, yy);
       tby.append(el("tr", {}, el("td", {}, String(yy)), el("td", {}, PLATFORMS.reduce((a, p) => a + ps[p].stays, 0)),

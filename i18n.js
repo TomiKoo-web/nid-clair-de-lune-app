@@ -674,3 +674,6 @@ Object.assign(window.I18N.id, { rev_months_shown: "Bulan ditampilkan", rev_month
 Object.assign(window.I18N.fr, { roll_title: "Revenus mensuels · 12 derniers mois", roll_title_fc: "Prévision · 12 prochains mois", roll_cur: "Récent", roll_prev: "An d'avant", roll_totals: "12 derniers mois : {a} · un an avant : {b} ({pct})", roll_hint: "Flèche › : prévision des 12 prochains mois." });
 Object.assign(window.I18N.en, { roll_title: "Monthly revenue · last 12 months", roll_title_fc: "Forecast · next 12 months", roll_cur: "Recent", roll_prev: "Year before", roll_totals: "Last 12 months: {a} · a year earlier: {b} ({pct})", roll_hint: "Arrow ›: forecast for the next 12 months." });
 Object.assign(window.I18N.id, { roll_title: "Pendapatan bulanan · 12 bulan terakhir", roll_title_fc: "Prakiraan · 12 bulan ke depan", roll_cur: "Terbaru", roll_prev: "Tahun lalu", roll_totals: "12 bulan terakhir: {a} · setahun lalu: {b} ({pct})", roll_hint: "Panah ›: prakiraan 12 bulan ke depan." });
+Object.assign(window.I18N.fr, { occ_future_note: "Année à venir : seulement les réservations déjà planifiées." });
+Object.assign(window.I18N.en, { occ_future_note: "Upcoming year: only the stays already booked." });
+Object.assign(window.I18N.id, { occ_future_note: "Tahun mendatang: hanya reservasi yang sudah terjadwal." });
