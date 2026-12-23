@@ -1520,10 +1520,12 @@ function viewCharges() {
   const taxEur = (r) => (r.rate ? r.taxIdr / r.rate : 0);
   const lastTwo = rows.filter((r) => (y === curY ? r.month === curM || r.month === curM - 1 : r.month >= 10)).reverse();
   const yearIdr = rows.reduce((a, r) => a + r.taxIdr, 0), yearEur = rows.reduce((a, r) => a + taxEur(r), 0);
+  const directIdr = rows.reduce((a, r) => a + (r.by.Direct || 0), 0), directEur = rows.reduce((a, r) => a + (r.rate ? (r.by.Direct || 0) / r.rate : 0), 0);
   wrap.append(el("h3", {}, t("tax_estimate_title", { p: pct })),
     pct ? el("div", { class: "kpis" },
       ...lastTwo.map((r) => kpi(monthName(y, r.month), fmtIDR(r.taxIdr), fmtEUR(taxEur(r)))),
       kpi(t("tax_year", { y }), fmtIDR(yearIdr), fmtEUR(yearEur))) : el("p", { class: "muted small" }, t("tax_no_rate")),
+    pct ? el("p", { class: "muted small" }, t("tax_direct_line", { y, idr: fmtIDR(directIdr), eur: fmtEUR(directEur) })) : null,
     el("p", { class: "muted small" }, t("tax_estimate_note")));
   wrap.append(chargesSettings(staff));
   return wrap;
@@ -1898,6 +1900,31 @@ function toIndo(text) {
   return raw.split(/(\s+)/).map((w) => { if (/^\s+$/.test(w)) return w; const m = w.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u); const d = dict[key(m[2])]; return d === undefined ? w : m[1] + d + m[3]; })
     .join("").replace(/\s{2,}/g, " ").trim();
 }
+// Affichage : un article saisi en indonésien est montré dans la langue de l'interface (le texte enregistré ne change pas).
+const FROM_ID = [ // [indonésien, français, anglais]
+  ["air galon", "eau (bidon)", "water jug"], ["sabun cuci piring", "liquide vaisselle", "dish soap"], ["sabun & pembersih", "produits ménagers", "cleaning products"],
+  ["lainnya", "autre", "other"], ["leinia", "autre", "other"], ["lain", "autre", "other"], ["telo", "patate douce", "sweet potato"], ["ubi", "patate douce", "sweet potato"],
+  ["roti", "pain", "bread"], ["telur", "œufs", "eggs"], ["kopi", "café", "coffee"], ["susu", "lait", "milk"], ["teh", "thé", "tea"], ["gula", "sucre", "sugar"], ["garam", "sel", "salt"],
+  ["merica", "poivre", "pepper"], ["beras", "riz", "rice"], ["minyak goreng", "huile", "cooking oil"], ["minyak", "huile", "oil"], ["sabun", "savon", "soap"], ["tisu toilet", "papier toilette", "toilet paper"],
+  ["tisu dapur", "essuie-tout", "paper towels"], ["buah", "fruits", "fruit"], ["selai", "confiture", "jam"], ["ayam", "poulet", "chicken"], ["ikan", "poisson", "fish"], ["daging", "viande", "meat"],
+  ["sayuran", "légumes", "vegetables"], ["sayur", "légumes", "vegetables"], ["pisang", "bananes", "bananas"], ["apel", "pommes", "apples"], ["jeruk", "oranges", "oranges"], ["tomat", "tomates", "tomatoes"],
+  ["bawang merah", "oignons", "onions"], ["bawang putih", "ail", "garlic"], ["mentega", "beurre", "butter"], ["keju", "fromage", "cheese"], ["tepung", "farine", "flour"], ["deterjen", "lessive", "detergent"],
+  ["spons", "éponge", "sponge"], ["kantong sampah", "sacs poubelle", "trash bags"], ["bola lampu", "ampoule", "light bulb"], ["baterai", "piles", "batteries"], ["sampo", "shampoing", "shampoo"],
+  ["pasta gigi", "dentifrice", "toothpaste"], ["handuk", "serviettes", "towels"], ["sprei", "draps", "sheets"], ["botol", "bouteille", "bottle"], ["besar", "grand", "big"], ["kecil", "petit", "small"],
+  ["bir", "bière", "beer"], ["anggur", "vin", "wine"], ["gas", "gaz", "gas"], ["air", "eau", "water"], ["dan", "et", "and"], ["untuk", "pour", "for"], ["mendesak", "urgent", "urgent"] ];
+function fromIndo(text) {
+  const lg = loc().slice(0, 2);
+  if (!text || lg === "id") return text;
+  const col = lg === "fr" ? 1 : 2;
+  const raw = String(text), n = normTxt(raw);
+  const idArr = window.I18N.id.daily_quick, myArr = window.I18N[lg]?.daily_quick;
+  const i = idArr.findIndex((q) => normTxt(q) === n);
+  if (i >= 0 && myArr?.[i]) return myArr[i];
+  const dict = new Map(FROM_ID.map((r) => [normTxt(r[0]), r[col]]));
+  if (dict.has(n)) { const v = dict.get(n); return v.charAt(0).toUpperCase() + v.slice(1); }
+  const words = raw.split(/(\s+)/).map((w) => { if (/^\s+$/.test(w)) return w; const m = w.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u); const d = dict.get(normTxt(m[2])); return d === undefined ? w : m[1] + d + m[3]; }).join("");
+  return words;
+}
 function viewDaily() {
   const wrap = el("section", { class: "tab" });
   const seeCost = isFinance() || isMenage();
@@ -1917,7 +1944,7 @@ function viewDaily() {
   // Total en haut
   wrap.append(el("div", { class: "kpis" },
     seeCost ? kpi(t("daily_total"), fmtIDR(total) + (state.fallbackRate ? " ≈ " + fmtEUR(total / state.fallbackRate) : ""), `${list.length} ${t("items")}`) : null,
-    kpi(t("to_buy_count"), open.length, open.length ? open.slice(0, 3).map((x) => x.label).join(", ") + (open.length > 3 ? "…" : "") : t("shop_empty"))));
+    kpi(t("to_buy_count"), open.length, open.length ? open.slice(0, 3).map((x) => fromIndo(x.label)).join(", ") + (open.length > 3 ? "…" : "") : t("shop_empty"))));
   wrap.append(el("p", {}, el("button", { class: "primary", type: "button", onclick: () => openPanel(() => $("#panel-body").replaceChildren(addPurchaseForm())) }, "➕ " + t("add_purchase_title"))));
   // À acheter
   const card = el("div", { class: "card shop" }, el("h3", {}, "🛒 " + t("shop_title") + (open.length ? ` (${open.length})` : "")));
@@ -1955,8 +1982,8 @@ function viewDaily() {
     card.append(el("div", { class: "row group-bar" }, el("span", { class: "muted small" }, t("shop_wa_to")), sel, open.length > 1 ? allBtn : null, send, groupBtn, info));
   }
   for (const x of open) card.append(el("div", { class: "shop-row" },
-    open.length > 1 ? el("input", { type: "checkbox", class: "pick", value: x.id, "aria-label": x.label, onchange: refreshGroup }) : null,
-    el("div", { class: "grow" }, el("div", { class: "who" }, x.label), x.note ? el("div", { class: "small" }, x.note) : null,
+    open.length > 1 ? el("input", { type: "checkbox", class: "pick", value: x.id, "aria-label": fromIndo(x.label), onchange: refreshGroup }) : null,
+    el("div", { class: "grow" }, el("div", { class: "who" }, fromIndo(x.label)), x.note ? el("div", { class: "small" }, x.note) : null,
       el("div", { class: "muted small" }, t("shop_added_by", { n: x.created_by_name || "?", d: fmtStamp(x.created_at) }))),
     el("button", { class: "btn todo", title: t("shop_to_buy_hint"), onclick: () => openShopValidate([x]) }, "🛒 " + t("shop_to_buy")),
     el("button", { class: "link", title: t("edit"), "aria-label": t("edit"), onclick: () => openShopEdit(x) }, "✎")));
@@ -1969,7 +1996,7 @@ function viewDaily() {
   if (!list.length) box.append(el("p", { class: "muted" }, t("daily_empty")));
   [...list].sort((p, q) => (q.bought_on || "").localeCompare(p.bought_on || "") || (q.id || 0) - (p.id || 0)).forEach((d, idx) => (idx < 4 ? box : olderBox).append(el("div", { class: "stay static" },
     el("span", { class: "bar", style: "background:var(--ok)" }),
-    el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.paid_by ? ` · ${t("paid_by_n", { n: d.paid_by })}` : "", d.notes ? ` · ${d.notes}` : "")),
+    el("div", {}, el("div", { class: "who" }, fromIndo(d.label)), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.paid_by ? ` · ${t("paid_by_n", { n: d.paid_by })}` : "", d.notes ? ` · ${d.notes}` : "")),
     el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)), +d.cost_idr && state.fallbackRate ? el("div", { class: "muted small" }, "≈ " + fmtEUR(+d.cost_idr / state.fallbackRate)) : null,
       mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null))));
   wrap.append(box);

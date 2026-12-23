@@ -677,3 +677,9 @@ Object.assign(window.I18N.id, { roll_title: "Pendapatan bulanan · 12 bulan tera
 Object.assign(window.I18N.fr, { occ_future_note: "Année à venir : seulement les réservations déjà planifiées." });
 Object.assign(window.I18N.en, { occ_future_note: "Upcoming year: only the stays already booked." });
 Object.assign(window.I18N.id, { occ_future_note: "Tahun mendatang: hanya reservasi yang sudah terjadwal." });
+Object.assign(window.I18N.fr, { tax_estimate_note: "Calcul : taux × revenu brut des séjours du mois (par mois d'arrivée), hors séjours Direct (non imposés). Les mois à venir ne comptent que les séjours déjà enregistrés." });
+Object.assign(window.I18N.en, { tax_estimate_note: "Rate × the month's revenue from stays (by arrival month), excluding Direct stays (not taxed). Future months only count stays already recorded." });
+Object.assign(window.I18N.id, { tax_estimate_note: "Tarif × pendapatan menginap bulan itu (berdasarkan bulan check-in), tanpa reservasi Direct (tidak dikenai pajak)." });
+Object.assign(window.I18N.fr, { tax_direct_line: "Réservations directes {y} déduites du calcul (non imposées) : {idr} ≈ {eur}" });
+Object.assign(window.I18N.en, { tax_direct_line: "Direct bookings {y} deducted from the calculation (not taxed): {idr} ≈ {eur}" });
+Object.assign(window.I18N.id, { tax_direct_line: "Reservasi Direct {y} dikurangkan dari perhitungan (tidak dikenai pajak): {idr} ≈ {eur}" });

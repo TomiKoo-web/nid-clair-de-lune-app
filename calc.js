@@ -147,7 +147,8 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     const expensesIdr = expenses.filter((p) => p.status === "Confirmé" && p.bought_on?.startsWith(prefix)).reduce((a, p) => a + (+p.cost_idr || 0), 0);
     const elecIdr = mo <= lastFixed ? elec : 0, internetIdr = mo <= lastFixed ? net : 0;
     const bonusIdr = bonuses.filter((b) => b.given_on?.startsWith(prefix)).reduce((a, b) => a + (+b.amount_idr || 0), 0);
-    const taxIdr = totalIdr * taxPct / 100;
+    // Pas d'impôt sur les réservations directes : elles sont déduites de la base de calcul.
+    const taxIdr = (totalIdr - (by.Direct || 0)) * taxPct / 100;
     // Charges d'exploitation : salaires, primes, achats quotidiens, charges fixes. Les dépenses (investissements)
     // ne sont pas des charges ; l'impôt estimé est déduit du net, à part.
     const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr;
