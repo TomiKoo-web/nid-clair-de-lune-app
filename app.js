@@ -1065,17 +1065,27 @@ function viewWork() {
   // Ensuite : les demandes de travail (ménage, autre).
   wrap.append(tasksSection("open"));
   // Tout ce qui est terminé, réuni en bas de page : demandes terminées, séjours préparés, travaux accomplis.
-  const fin = el("details", { class: "fold" }, el("summary", {}, "✓ " + t("work_finished")));
-  wrap.append(fin);
-  fin.append(tasksSection("done"));
-  if (doneList.length) {
-    fin.append(el("h4", {}, t("past_assigned")));
-    fin.append(el("div", { class: "stay-list" }, ...doneList.map((r) => el("div", { class: "stay static" },
-      el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
-      el("div", {}, el("div", { class: "who" }, itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
-        el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)}`)),
-      el("div", { class: "right" }, el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))))))));
-  }
+  // Terminé : demandes terminées + séjours préparés, les 2 derniers visibles, la suite sous une flèche.
+  const finItems = [];
+  for (const x of state.tasks.filter(taskDone).filter((x) => !isMenage() || x.staff_id === state.myStaffId))
+    finItems.push({ date: x.task_date, node: taskRow(x, false) });
+  for (const r of doneList) finItems.push({ date: r.start_date, node: el("div", { class: "stay static" },
+    el("span", { class: "bar", style: `background:${COLORS[r.platform]}` }),
+    el("div", {}, el("div", { class: "who" }, [...new Set(state.reports.filter((w) => w.reservation_id === r.id).map((w) => w.kind || "menage"))].map((k) => KIND_ICON[k] + " " + t("k_" + k)).join(" · ") + " · ",
+      itemLabel(state.items.find((i) => i.kind === "res" && i.id === r.id) || { kind: "res", id: r.id, res: r, platform: r.platform, platforms: [r.platform], start: r.start_date, end: r.end_date, status: r.status })),
+      el("div", { class: "muted small" }, `${fmtDate(r.start_date)} → ${fmtDate(r.end_date)}`)),
+    el("div", { class: "right" }, el("span", { class: "badge ok" }, (doneBy(r) ? t("done_by", { n: doneBy(r) }) : "✓ " + t("job_done"))))) });
+  // Arrosages déclarés (sans séjour ni demande) : 💧
+  for (const w of state.reports.filter((w) => w.kind === "arrosage" && !w.reservation_id && !w.task_id && (!isMenage() || w.staff_id === state.myStaffId)))
+    finItems.push({ date: w.report_date, node: el("div", { class: "stay static" }, el("span", { class: "bar", style: "background:#2e7d6b" }),
+      el("div", {}, el("div", { class: "who" }, `${KIND_ICON.arrosage} ${t("k_arrosage")} · ${fmtDate(w.report_date)}`),
+        el("div", { class: "muted small" }, "👤 " + (staffName(w.staff_id) || "?"))),
+      el("div", { class: "right" }, el("span", { class: "badge ok" }, "✓ " + t("job_done")))) });
+  finItems.sort((p, q) => q.date.localeCompare(p.date));
+  wrap.append(el("h3", {}, "✓ " + t("work_finished")));
+  wrap.append(el("div", { class: "stay-list" }, ...(finItems.length ? finItems.slice(0, 2).map((x) => x.node) : [el("p", { class: "muted" }, t("no_reports"))])));
+  if (finItems.length > 2) wrap.append(el("details", { class: "fold" }, el("summary", {}, t("see_more") + ` (${finItems.length - 2})`),
+    el("div", { class: "stay-list" }, ...finItems.slice(2).map((x) => x.node))));
   wrap.append(el("h4", {}, t("recent_reports")));
   const older = el("details", { class: "fold" }, el("summary", {}, t("older_reports")));
   const reps = state.reports.filter((x) => !isMenage() || x.staff_id === state.myStaffId).slice(0, 30);
@@ -2224,6 +2234,65 @@ function foldSection(key, title, content) {
     el("summary", {}, title), content);
 }
 
+// Prévision indicative des 3 prochains mois : réservé (plein) + ce qu'on peut encore espérer (pointillé, d'après l'occupation du même mois l'an dernier).
+function forecastSection() {
+  const now0 = new Date(), cy = now0.getFullYear(), cm = now0.getMonth();
+  const rate = state.fallbackRate || 17000;
+  // Prix moyen par nuit vendue sur les 12 derniers mois.
+  let rev = 0, nts = 0;
+  for (let k = 1; k <= 12; k++) {
+    const d = new Date(cy, cm - k, 1), yy = d.getFullYear(), mo = d.getMonth();
+    const row = computeYear(yy).rows[mo];
+    rev += (row.totalIdr || 0) + (row.estIdr || 0);
+    nts += occupancy(state.items, yy).months[mo].nights;
+  }
+  const adr = nts ? rev / nts : 0;
+  const box = el("section", { class: "card" }, el("h3", {}, "🔮 " + t("fc_title")));
+  if (!adr) { box.append(el("p", { class: "muted" }, t("fc_nodata"))); return box; }
+  const stays = state.reservations.filter((r) => r.status !== "Annulée" && !r.is_block);
+  const avgOcc = nts / 365;
+  const data = [];
+  for (let k = 0; k < 3; k++) {
+    const d = new Date(cy, cm + k, 1), yy = d.getFullYear(), mo = d.getMonth();
+    const days = new Date(yy, mo + 1, 0).getDate();
+    const first = iso(d), last = iso(new Date(yy, mo + 1, 1));
+    let booked = 0, bookedNights = new Set();
+    for (const r of stays) {
+      if (r.end_date <= first || r.start_date >= last) continue;
+      const s = r.start_date > first ? r.start_date : first, e = r.end_date < last ? r.end_date : last;
+      const n = nights(s, e); if (n <= 0) continue;
+      for (let x = s; x < e; x = addDays(x, 1)) bookedNights.add(x);
+      const f = state.finances.get(r.id), tot = nights(r.start_date, r.end_date);
+      booked += n * (r.platform !== "Booking.com" && f?.payout_idr && tot ? +f.payout_idr / tot : adr);
+    }
+    const ly = occupancy(state.items, yy - 1).months[mo];
+    const refPct = ly.nights ? ly.pct : avgOcc;
+    const todayIso = iso(now0);
+    let freeFuture = 0;
+    for (let x = first; x < last; x = addDays(x, 1)) if (x >= todayIso && !bookedNights.has(x)) freeFuture++;
+    const extraNights = Math.max(0, Math.min(freeFuture, Math.round(refPct * days) - bookedNights.size));
+    data.push({ d, booked: booked / rate, extra: extraNights * adr / rate, nightsB: bookedNights.size, extraNights, days, refPct });
+  }
+  const max = Math.max(1, ...data.map((x) => x.booked + x.extra));
+  const small = window.innerWidth < 600, W = small ? 340 : 640, H = 190, base = H - 26, gw = (W - 20) / 3, bw = Math.min(90, gw * 0.5);
+  const hOf = (v) => (base - 16) * v / max;
+  let bars = "";
+  data.forEach((x, i) => {
+    const x0 = 10 + i * gw + (gw - bw) / 2;
+    bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.booked).toFixed(1)}" fill="#2e7d6b"/>`;
+    if (x.extra) bars += `<rect x="${x0.toFixed(1)}" y="${(base - hOf(x.booked + x.extra)).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOf(x.extra).toFixed(1)}" fill="#e08a1e" fill-opacity="0.35" stroke="#e08a1e" stroke-dasharray="4 3"/>`;
+    bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor">${x.d.toLocaleDateString(loc(), { month: "long" })}</text>`;
+    bars += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${(base - hOf(x.booked + x.extra) - 4).toFixed(1)}" font-size="10" text-anchor="middle" fill="currentColor">${Math.round(x.booked / 10) * 10}–${Math.round((x.booked + x.extra) / 10) * 10} €</text>`;
+  });
+  const chart = el("div", { class: "mc-wrap" }); chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("fc_title")}">${bars}</svg>`;
+  box.append(chart,
+    el("div", { class: "mc-legend" }, el("span", { class: "pie-sw", style: "background:#2e7d6b" }), " " + t("fc_booked"),
+      el("span", { class: "pie-sw", style: "background:#e08a1e;opacity:.5" }), " " + t("fc_hope")),
+    ...data.map((x) => el("p", { class: "small" }, el("b", {}, x.d.toLocaleDateString(loc(), { month: "long", year: "numeric" }) + " : "),
+      t("fc_line", { n: x.nightsB, d: x.days, lo: fmtEUR(x.booked), hi: fmtEUR(x.booked + x.extra), e: x.extraNights, o: Math.round(x.refPct * 100) }))),
+    el("p", { class: "muted small" }, t("fc_note", { adr: fmtEUR(adr / rate) })));
+  return box;
+}
 function viewStats() {
   const y = state.year, all = !!state.statsAll;
   const wrap = el("section", { class: "tab" });
@@ -2308,6 +2377,7 @@ function viewStats() {
       el("thead", {}, el("tr", {}, ...[t("year"), t("stays"), t("nights"), t("occupancy"), t("total_idr"), t("net_after"), t("net_after_eur")].map((h) => el("th", {}, h)))), tby)));
   }
   // Statistiques envoyées par les plateformes (e-mails de performance), sur une période au choix.
+  if (isFinance()) wrap.append(forecastSection());
   if (!all) wrap.append(monthlyCompareSection(y));
   wrap.append(countrySection(state.countryAll === false ? (state.countryYear || new Date().getFullYear()) : null));
   wrap.append(foldSection("plat", t("platform_reports"), platformReportsSection()));

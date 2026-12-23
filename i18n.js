@@ -330,9 +330,9 @@ Object.assign(window.I18N.id, { shop_to_buy: "Perlu dibeli", shop_to_buy_hint: "
 Object.assign(window.I18N.fr, { paid_by: "Payé par", paid_by_n: "payé par {n}" });
 Object.assign(window.I18N.en, { paid_by: "Paid by", paid_by_n: "paid by {n}" });
 Object.assign(window.I18N.id, { paid_by: "Dibayar oleh", paid_by_n: "dibayar oleh {n}" });
-Object.assign(window.I18N.fr, { rest_to_pay: "Reste à payer à {n}", this_month: "Ce mois", advances: "achats avancés", total_due: "Dû au total", already_paid: "déjà payé", last_pay: "dernier paiement", record_payment: "Enregistrer un paiement", amount_idr: "Montant (IDR)", payments_history: "Paiements enregistrés" });
-Object.assign(window.I18N.en, { rest_to_pay: "Left to pay {n}", this_month: "This month", advances: "purchases advanced", total_due: "Total due", already_paid: "already paid", last_pay: "last payment", record_payment: "Record a payment", amount_idr: "Amount (IDR)", payments_history: "Recorded payments" });
-Object.assign(window.I18N.id, { rest_to_pay: "Sisa bayar untuk {n}", this_month: "Bulan ini", advances: "belanja ditalangi", total_due: "Total terutang", already_paid: "sudah dibayar", last_pay: "pembayaran terakhir", record_payment: "Catat pembayaran", amount_idr: "Jumlah (IDR)", payments_history: "Pembayaran tercatat" });
+Object.assign(window.I18N.fr, { rest_to_pay: "Reste à payer à {n}", this_month: "Ce mois", advances: "achats quotidiens", total_due: "Dû au total", already_paid: "déjà payé", last_pay: "dernier paiement", record_payment: "Enregistrer un paiement", amount_idr: "Montant (IDR)", payments_history: "Paiements enregistrés" });
+Object.assign(window.I18N.en, { rest_to_pay: "Left to pay {n}", this_month: "This month", advances: "daily purchases", total_due: "Total due", already_paid: "already paid", last_pay: "last payment", record_payment: "Record a payment", amount_idr: "Amount (IDR)", payments_history: "Recorded payments" });
+Object.assign(window.I18N.id, { rest_to_pay: "Sisa bayar untuk {n}", this_month: "Bulan ini", advances: "belanja harian", total_due: "Total terutang", already_paid: "sudah dibayar", last_pay: "pembayaran terakhir", record_payment: "Catat pembayaran", amount_idr: "Jumlah (IDR)", payments_history: "Pembayaran tercatat" });
 Object.assign(window.I18N.fr, { rev_this_month: "Revenu du mois en cours" });
 Object.assign(window.I18N.en, { rev_this_month: "Revenue this month" });
 Object.assign(window.I18N.id, { rev_this_month: "Pendapatan bulan ini" });
@@ -638,3 +638,15 @@ Object.assign(window.I18N.id, { older_reports: "Laporan lama", shop_select_all: 
 Object.assign(window.I18N.fr, { stay_reports: "Rapports de ce séjour" });
 Object.assign(window.I18N.en, { stay_reports: "Reports for this stay" });
 Object.assign(window.I18N.id, { stay_reports: "Laporan untuk menginap ini" });
+Object.assign(window.I18N.fr, { fc_title: "Prévision des 3 prochains mois", fc_nodata: "Pas assez de données pour estimer un prix moyen par nuit.", fc_booked: "Déjà réservé", fc_hope: "Encore possible",
+  fc_line: "{n} nuits réservées sur {d} · entre {lo} et {hi} (jusqu'à {e} nuits de plus, selon {o} % d'occupation habituelle)",
+  fc_note: "Indicatif : prix moyen par nuit sur 12 mois ≈ {adr}, occupation du même mois l'an dernier. Avec un an de données, c'est une fourchette, pas une promesse." });
+Object.assign(window.I18N.en, { fc_title: "Next 3 months forecast", fc_nodata: "Not enough data to estimate an average nightly rate.", fc_booked: "Already booked", fc_hope: "Still possible",
+  fc_line: "{n} nights booked of {d} · between {lo} and {hi} (up to {e} more nights, based on {o}% usual occupancy)",
+  fc_note: "Indicative: 12-month average nightly rate ≈ {adr} and last year's occupancy for the same month. With one year of data, treat it as a range, not a promise." });
+Object.assign(window.I18N.id, { fc_title: "Prakiraan 3 bulan ke depan", fc_nodata: "Data belum cukup untuk memperkirakan tarif rata-rata per malam.", fc_booked: "Sudah dipesan", fc_hope: "Masih mungkin",
+  fc_line: "{n} malam dipesan dari {d} · antara {lo} dan {hi} (hingga {e} malam lagi, hunian biasa {o}%)",
+  fc_note: "Perkiraan: tarif rata-rata per malam 12 bulan ≈ {adr}, hunian bulan yang sama tahun lalu. Dengan data satu tahun, ini hanya kisaran." });
+Object.assign(window.I18N.fr, { see_more: "Voir la suite", fc_line: "{n} nuits réservées sur {d} · entre {lo} et {hi} (jusqu'à {e} nuit(s) de plus, selon {o} % d'occupation habituelle)" });
+Object.assign(window.I18N.en, { see_more: "See more" });
+Object.assign(window.I18N.id, { see_more: "Lihat selanjutnya" });
