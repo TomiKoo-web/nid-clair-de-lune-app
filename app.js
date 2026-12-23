@@ -1000,7 +1000,8 @@ function viewSalary() {
 const taskDone = (x) => state.reports.some((w) => w.task_id === x.id);
 const taskDoneBy = (x) => staffName(state.reports.find((w) => w.task_id === x.id)?.staff_id);
 function taskRow(x, withActions) {
-  return el("div", { class: "stay static" },
+  const fin = taskDone(x);
+  return el("div", fin ? { class: "stay", style: "cursor:pointer", onclick: () => openReports(`${KIND_ICON[x.kind]} ${t("k_" + x.kind)} · ${fmtDate(x.task_date)}`, state.reports.filter((w) => w.task_id === x.id)) } : { class: "stay static" },
     el("span", { class: "bar", style: "background:#2e7d6b" }),
     el("div", {}, el("div", { class: "who" }, `${KIND_ICON[x.kind]} ${t("k_" + x.kind)} · ${fmtDate(x.task_date)}`),
       el("div", { class: "muted small" }, [x.staff_id ? "👤 " + (staffName(x.staff_id) || "?") : t("task_unassigned"), x.note].filter(Boolean).join(" · "))),
