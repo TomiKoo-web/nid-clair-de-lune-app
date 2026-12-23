@@ -2058,7 +2058,9 @@ function payerSelect(current) {
   // Nom affiché d'un admin / associé : nom complet, sinon le prénom tiré de l'e-mail (comme côté base).
   const pr = state.profile || {};
   const myName = me || pr.full_name || (pr.email ? (([w]) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())(pr.email.split("@")[0].split(".")) : "");
-  const def = current || (names.some((n) => n.name === myName) ? myName : "") || "";
+  // Par défaut : Madé pour l'admin et l'associé ; le ménage reste sur son propre nom.
+  const made = isFinance() ? names.find((n) => normTxt(n.name) === "made")?.name : null;
+  const def = current || made || (names.some((n) => n.name === myName) ? myName : "") || "";
   return el("select", { name: "paid_by", required: true },
     el("option", { value: "" }, "—"),
     ...names.map((n) => el("option", { value: n.name, selected: n.name === def }, (n.kind === "menage" ? "🧹 " : "👤 ") + n.name)),
