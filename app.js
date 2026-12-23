@@ -427,6 +427,27 @@ const fmtIdDate = (s) => parse(s).toLocaleDateString("id-ID", { weekday: "long",
 // Rapports de travail (ménage, check-in, arrosage…) rattachés à un séjour : affichés dans sa fiche, 💬 sur le calendrier s'il y a un commentaire.
 const reportsOf = (resId) => state.reports.filter((x) => x.reservation_id === resId).sort((a, b) => (a.report_date + (a.report_time || "")).localeCompare(b.report_date + (b.report_time || "")));
 const hasReportNote = (it) => it.kind === "res" && state.reports.some((x) => x.reservation_id === it.id && x.notes);
+// Commentaire d'un rapport : horodaté, et traduit automatiquement dans la langue de l'interface (puis mémorisé).
+const tr_pending = new Set();
+function noteBlock(x, icon) {
+  const lg = loc().slice(0, 2);
+  const txt = el("span", {}, icon + " " + noteText(x));
+  const box = el("div", { class: "warn-text" }, txt,
+    x.created_at ? el("div", { class: "muted small" }, "🕒 " + fmtStamp(x.created_at)) : null);
+  if (!(x.notes_i18n || {})[lg] && x.notes && !tr_pending.has(x.id + lg)) {
+    tr_pending.add(x.id + lg);
+    fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(x.notes.slice(0, 450))}&langpair=Autodetect|${lg}`)
+      .then((r) => r.json()).then(async (j) => {
+        let out = j?.responseData?.translatedText;
+        if (!out || j.responseStatus && +j.responseStatus !== 200 || /MYMEMORY|QUERY LENGTH|INVALID/i.test(out)) return;
+        out = out.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+        txt.textContent = icon + " " + out;
+        x.notes_i18n = { ...(x.notes_i18n || {}), [lg]: out };
+        try { await sb.from("work_reports").update({ notes_i18n: x.notes_i18n }).eq("id", x.id); } catch {}
+      }).catch(() => {}).finally(() => tr_pending.delete(x.id + lg));
+  }
+  return box;
+}
 function reportCard(x, editable) {
   const k = x.kind || "menage";
   const items = k === "arrosage" ? (x.outdoor || []).map((v) => t("w_" + v))
@@ -439,9 +460,7 @@ function reportCard(x, editable) {
       x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
     items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
     (x.pets || []).length ? petLine(x) : null,
-    x.notes ? el("div", { class: "warn-text" }, "💬 " + noteText(x),
-      !(x.notes_i18n || {})[loc().slice(0, 2)] ? el("a", { class: "small", style: "margin-left:.5rem", target: "_blank", rel: "noopener noreferrer",
-        href: `https://translate.google.com/?sl=auto&tl=${loc().slice(0, 2)}&text=${encodeURIComponent(x.notes)}&op=translate` }, t("translate") + " ↗") : null) : null,
+    x.notes ? noteBlock(x, "💬") : null,
     canEdit ? el("div", { class: "row" },
       el("button", { class: "ghost small", onclick: () => box.replaceChildren(el("h3", {}, t("edit_report_title")), workForm(x),
         el("button", { class: "ghost", type: "button", onclick: () => renderAll() }, t("cancel_edit"))) }, "✎ " + t("edit_report")),
@@ -1132,9 +1151,7 @@ function viewWork() {
         x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
       items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
       (x.pets || []).length ? petLine(x) : null,
-      x.notes ? el("div", { class: "warn-text" }, "⚠ " + noteText(x),
-        !(x.notes_i18n || {})[loc().slice(0, 2)] ? el("a", { class: "small", style: "margin-left:.5rem", target: "_blank", rel: "noopener noreferrer",
-          href: `https://translate.google.com/?sl=auto&tl=${loc().slice(0, 2)}&text=${encodeURIComponent(x.notes)}&op=translate` }, t("translate") + " ↗") : null) : null,
+      x.notes ? noteBlock(x, "⚠") : null,
       (isFinance() || (x.staff_id === state.myStaffId && x.report_date >= addDays(todayStr, -7)))
         ? el("div", { class: "row" },
           el("button", { class: "ghost small", onclick: () => box.replaceChildren(el("h3", {}, t("edit_report_title")), workForm(x),
