@@ -1926,14 +1926,15 @@ function viewDaily() {
   // Achats du mois (payés)
   const mine = (d) => isAdmin() || (isMenage() && d.created_by === state.profile.id);
   wrap.append(el("h3", {}, "✓ " + t("paid_this_month")));
-  const box = el("div", { class: "stay-list" });
+  const box = el("div", { class: "stay-list" }), olderBox = el("div", { class: "stay-list" });
   if (!list.length) box.append(el("p", { class: "muted" }, t("daily_empty")));
-  for (const d of list) box.append(el("div", { class: "stay static" },
+  [...list].sort((p, q) => (q.bought_on || "").localeCompare(p.bought_on || "") || (q.id || 0) - (p.id || 0)).forEach((d, idx) => (idx < 4 ? box : olderBox).append(el("div", { class: "stay static" },
     el("span", { class: "bar", style: "background:var(--ok)" }),
     el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.paid_by ? ` · ${t("paid_by_n", { n: d.paid_by })}` : "", d.notes ? ` · ${d.notes}` : "")),
     el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)),
-      mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null)));
+      mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null))));
   wrap.append(box);
+  if (olderBox.children.length) wrap.append(el("details", { class: "fold" }, el("summary", {}, t("see_more") + ` (${olderBox.children.length})`), olderBox));
   return wrap;
 }
 // Cases à cocher en pastilles (plusieurs articles d'un coup).
