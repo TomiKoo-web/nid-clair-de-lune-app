@@ -439,7 +439,9 @@ function reportCard(x, editable) {
       x.adults != null || x.children != null ? t("guests_count", { a: x.adults || 0, c: x.children || 0 }) : null].filter(Boolean).join(" · ")),
     items.length ? el("div", { class: "muted" }, items.join(", ")) : null,
     (x.pets || []).length ? petLine(x) : null,
-    x.notes ? el("div", { class: "warn-text" }, "💬 " + noteText(x)) : null,
+    x.notes ? el("div", { class: "warn-text" }, "💬 " + noteText(x),
+      !(x.notes_i18n || {})[loc().slice(0, 2)] ? el("a", { class: "small", style: "margin-left:.5rem", target: "_blank", rel: "noopener noreferrer",
+        href: `https://translate.google.com/?sl=auto&tl=${loc().slice(0, 2)}&text=${encodeURIComponent(x.notes)}&op=translate` }, t("translate") + " ↗") : null) : null,
     canEdit ? el("div", { class: "row" },
       el("button", { class: "ghost small", onclick: () => box.replaceChildren(el("h3", {}, t("edit_report_title")), workForm(x),
         el("button", { class: "ghost", type: "button", onclick: () => renderAll() }, t("cancel_edit"))) }, "✎ " + t("edit_report")),
@@ -1245,7 +1247,7 @@ function workForm(editing) {
     const fd = new FormData(f);
     const kind = fd.get("kind") || "menage";
     const num = (k) => (fd.get(k) === "" || fd.get(k) == null ? null : +fd.get(k));
-    const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind, notes: fd.get("notes") || null, notes_i18n: {},
+    const row = { report_date: fd.get("report_date"), staff_id: +fd.get("staff_id"), kind, notes: fd.get("notes") || null, notes_i18n: editing && (fd.get("notes") || null) === (editing.notes || null) ? (editing.notes_i18n || {}) : {},
       kitchen: [], reservation_id: null, task_id: kind === "menage" || kind === "autre" ? num("task_id") : null, report_time: null, villa_state: null, guest_mood: null, adults: null, children: null, beds: [], cleaning: [], outdoor: [] };
     if (kind === "checkin" && !num("reservation_id")) { msg.classList.remove("ok"); msg.textContent = t("checkin_needs_stay"); return; }
     if (kind === "menage") Object.assign(row, { villa_state: fd.get("villa_state") || null, cleaning: fd.getAll("cleaning"), outdoor: fd.getAll("outdoor_m") });
