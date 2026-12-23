@@ -1343,9 +1343,8 @@ function viewRevenue() {
     kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`)));
   wrap.append(el("p", { class: "muted small" }, t("rev_hint")));
   // Filtres
-  const monthOpts = (cur) => Array.from({ length: 12 }, (_, m) => el("option", { value: m, selected: m === cur }, monthName(y, m)));
-  const fromSel = el("select", { onchange: (e) => { flt.from = +e.target.value; if (flt.to < flt.from) flt.to = flt.from; renderAll(); } }, ...monthOpts(flt.from));
-  const toSel = el("select", { onchange: (e) => { flt.to = +e.target.value; if (flt.from > flt.to) flt.from = flt.to; renderAll(); } }, ...monthOpts(flt.to));
+  const nSel = el("select", { onchange: (e) => { state.revN = +e.target.value; state.revWin = null; renderAll(); } },
+    ...[3, 6, 12].map((n) => el("option", { value: n, selected: (state.revN || 3) === n }, t("rev_months_n", { n }))));
   const colBox = el("details", { class: "colpick" }, el("summary", {}, "☰ " + t("columns")), el("div", { class: "colpanel" },
     el("p", { class: "muted small" }, t("columns_hint")),
     ...pr.order.map((k, i) => {
@@ -1361,14 +1360,14 @@ function viewRevenue() {
     el("button", { type: "button", class: "link", onclick: () => { store.set("rev_cols3", ""); state.colOpen = true; renderAll(); } }, t("reset_cols"))));
   if (state.colOpen) { colBox.open = true; state.colOpen = false; }
   wrap.append(el("div", { class: "filters" },
-    el("label", {}, t("from_month"), fromSel), el("label", {}, t("to_month"), toSel),
+    el("label", {}, t("rev_months_shown"), nSel),
     el("label", { class: "inline" }, el("input", { type: "checkbox", checked: flt.hideEmpty, onchange: (e) => { flt.hideEmpty = e.target.checked; renderAll(); } }), t("hide_empty")),
-    (flt.from !== 0 || flt.to !== 11 || flt.hideEmpty) ? el("button", { class: "link", onclick: () => { state.revFilter = null; renderAll(); } }, t("clear_filters")) : null,
     el("span", { class: "spacer" }), colBox));
   // Tableau retourné : les mois en colonnes, les informations en lignes, la colonne « Total » à droite
   // (l'ordre des lignes se règle dans « Colonnes »).
-  const tot = (c) => c.tot ? c.tot(shown) : shown.reduce((a, r) => a + (+c.v(r) || 0), 0);
-  const gI = shown.reduce((a, r) => a + (+r.totalIdr || 0), 0), gE = shown.reduce((a, r) => a + (+r.eur || 0), 0);
+  // Le total est celui de l'année entière (12 mois), pas des seuls mois affichés.
+  const tot = (c) => c.tot ? c.tot(rows) : rows.reduce((a, r) => a + (+c.v(r) || 0), 0);
+  const gI = rows.reduce((a, r) => a + (+r.totalIdr || 0), 0), gE = rows.reduce((a, r) => a + (+r.eur || 0), 0);
   const avgRate = gE > 0 ? gI / gE : state.fallbackRate;
   const money = (c) => !["stays", "occ"].includes(c.k);
   const cell = (c, r) => {
@@ -1378,12 +1377,12 @@ function viewRevenue() {
     return el("td", {}, c.f(c.v(r)));
   };
   const totCell = (c) => {
-    if (c.v2) return el("td", { class: "totc" }, el("span", { class: "two" }, el("span", {}, c.f(tot(c))), el("b", {}, c.f2(shown.reduce((a, r) => a + (+c.v2(r) || 0), 0)))));
+    if (c.v2) return el("td", { class: "totc" }, el("span", { class: "two" }, el("span", {}, c.f(tot(c))), el("b", {}, c.f2(rows.reduce((a, r) => a + (+c.v2(r) || 0), 0)))));
     const v = tot(c);
     return money(c) && v && avgRate ? el("td", { class: "totc" }, el("span", { class: "two" }, el("span", {}, c.f(v)), el("b", {}, fmtEUR(v / avgRate)))) : el("td", { class: "totc" }, c.f(v));
   };
   // Fenêtre de 3 mois, décalée d'un mois à chaque clic sur une flèche.
-  const WIN = 3, maxS = Math.max(0, shown.length - WIN);
+  const WIN = state.revN || 3, maxS = Math.max(0, shown.length - WIN);
   let s0 = state.revWin;
   if (s0 == null || state.revWinY !== y) {
     const ci = shown.findIndex((r) => r.month === now.getMonth());
@@ -1400,7 +1399,7 @@ function viewRevenue() {
     el("b", {}, win.length ? (win.length > 1 ? `${monthName(y, win[0].month)} → ${monthName(y, win[win.length - 1].month)}` : monthName(y, win[0].month)) : ""),
     el("button", { class: "ghost", disabled: s0 >= maxS, "aria-label": "›", onclick: () => go(1) }, "›")));
   wrap.append(el("div", { class: "table-wrap" }, el("table", { class: "rev revt" },
-    el("thead", {}, el("tr", {}, el("th", {}, ""), ...win.map((r) => el("th", {}, monthName(y, r.month))), el("th", { class: "totc" }, t("rev_total_sel")))), tb)));
+    el("thead", {}, el("tr", {}, el("th", {}, ""), ...win.map((r) => el("th", {}, monthName(y, r.month))), el("th", { class: "totc" }, t("rev_total_year") + " " + y))), tb)));
   // Commissions par plateforme
   const commTb = el("tbody");
   for (const p of PLATFORMS.filter((p) => p !== "Direct")) {

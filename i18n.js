@@ -665,3 +665,9 @@ Object.assign(window.I18N.id, { pets: "Hewan", pet_chat: "Kucing", pet_chien: "A
 Object.assign(window.I18N.fr, { pet_allowed: "Animal autorisé", pet_badge: "Animal signalé, non autorisé !" });
 Object.assign(window.I18N.en, { pet_allowed: "Pet allowed", pet_badge: "Pet reported, not allowed!" });
 Object.assign(window.I18N.id, { pet_allowed: "Hewan diizinkan", pet_badge: "Hewan dilaporkan, tidak diizinkan!" });
+Object.assign(window.I18N.fr, { rev_total_year: "Total année" });
+Object.assign(window.I18N.en, { rev_total_year: "Year total" });
+Object.assign(window.I18N.id, { rev_total_year: "Total tahun" });
+Object.assign(window.I18N.fr, { rev_months_shown: "Mois affichés", rev_months_n: "{n} mois" });
+Object.assign(window.I18N.en, { rev_months_shown: "Months shown", rev_months_n: "{n} months" });
+Object.assign(window.I18N.id, { rev_months_shown: "Bulan ditampilkan", rev_months_n: "{n} bulan" });
