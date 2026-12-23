@@ -1917,7 +1917,7 @@ function viewDaily() {
     isFinance() ? el("button", { onclick: () => shift(1), "aria-label": "›" }, "›") : null));
   // Total en haut
   wrap.append(el("div", { class: "kpis" },
-    seeCost ? kpi(t("daily_total"), fmtIDR(total), `${list.length} ${t("items")}`) : null,
+    seeCost ? kpi(t("daily_total"), fmtIDR(total) + (state.fallbackRate ? " ≈ " + fmtEUR(total / state.fallbackRate) : ""), `${list.length} ${t("items")}`) : null,
     kpi(t("to_buy_count"), open.length, open.length ? open.slice(0, 3).map((x) => x.label).join(", ") + (open.length > 3 ? "…" : "") : t("shop_empty"))));
   wrap.append(el("p", {}, el("button", { class: "primary", type: "button", onclick: () => openPanel(() => $("#panel-body").replaceChildren(addPurchaseForm())) }, "➕ " + t("add_purchase_title"))));
   // À acheter
@@ -1971,7 +1971,7 @@ function viewDaily() {
   [...list].sort((p, q) => (q.bought_on || "").localeCompare(p.bought_on || "") || (q.id || 0) - (p.id || 0)).forEach((d, idx) => (idx < 4 ? box : olderBox).append(el("div", { class: "stay static" },
     el("span", { class: "bar", style: "background:var(--ok)" }),
     el("div", {}, el("div", { class: "who" }, d.label), el("div", { class: "muted small" }, fmtDate(d.bought_on), d.paid_by ? ` · ${t("paid_by_n", { n: d.paid_by })}` : "", d.notes ? ` · ${d.notes}` : "")),
-    el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)),
+    el("div", { class: "right" }, el("b", {}, fmtIDR(+d.cost_idr)), +d.cost_idr && state.fallbackRate ? el("div", { class: "muted small" }, "≈ " + fmtEUR(+d.cost_idr / state.fallbackRate)) : null,
       mine(d) ? el("button", { class: "link", onclick: () => openPanel(() => { const b = $("#panel-body"); b.replaceChildren(dailyForm(d)); }) }, "✎") : null))));
   wrap.append(box);
   if (olderBox.children.length) wrap.append(el("details", { class: "fold" }, el("summary", {}, t("see_more") + ` (${olderBox.children.length})`), olderBox));
