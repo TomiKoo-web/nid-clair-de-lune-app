@@ -1209,7 +1209,7 @@ function workForm(editing) {
   const kindBox = el("div", { class: "checks kind-pick" }, ...KINDS.map((k) => el("label", { class: "chip check big-chip" },
     el("input", { type: "radio", name: "kind", value: k, onchange: () => toggle() }), KIND_ICON[k] + " " + t("k_" + k))));
   const rest = el("div", { class: "work-rest", hidden: true });
-  f.append(el("h3", {}, t("report_today")), kindBox, rest);
+  f.append(el("h3", {}, t("report_today"), " ", el("span", { class: "muted", style: "font-weight:400;font-size:.8em" }, t("report_hint"))), kindBox, rest);
   rest.append(
     el("div", { class: "grid" },
       el("label", {}, t("date"), el("input", { type: "date", name: "report_date", value: todayStr, required: true })),
