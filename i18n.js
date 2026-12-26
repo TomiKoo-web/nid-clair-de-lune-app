@@ -690,3 +690,4 @@ Object.assign(window.I18N.fr, { est_legend: "Prévisionnel Booking", fc_ly: "Niv
 Object.assign(window.I18N.en, { est_legend: "Booking forecast", fc_ly: "Last year's level (already exceeded)", fc_ly_tip: "Last year: {v}" });
 Object.assign(window.I18N.id, { est_legend: "Prakiraan Booking", fc_ly: "Level tahun lalu (sudah terlampaui)", fc_ly_tip: "Tahun lalu: {v}" });
 Object.assign(window.I18N.fr, { subscriptions: "Abonnement Cloudflare" }); Object.assign(window.I18N.en, { subscriptions: "Cloudflare subscription" }); Object.assign(window.I18N.id, { subscriptions: "Langganan Cloudflare" });
+Object.assign(window.I18N.fr, { per_year: "an" }); Object.assign(window.I18N.en, { per_year: "year" }); Object.assign(window.I18N.id, { per_year: "tahun" });

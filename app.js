@@ -1303,7 +1303,7 @@ function revColumns() {
     { k: "bonus", h: t("bonuses"), v: (r) => r.bonusIdr, f: idr },
     { k: "daily", h: t("tab_daily"), v: (r) => r.dailyIdr, f: idr },
     { k: "expenses", h: t("tab_purchases"), v: (r) => r.expensesIdr, f: idr },
-    { k: "fixed", h: t("fixed_costs"), v: (r) => r.elecIdr + r.internetIdr, f: idr },
+    { k: "fixed", h: t("fixed_costs"), v: (r) => r.elecIdr + r.internetIdr + r.subsIdr, f: idr },
     { k: "tax", h: t("taxes"), v: (r) => r.taxIdr, f: idr },
     { k: "charges", h: t("charges"), v: (r) => r.chargesIdr, f: idr },
     { k: "net", h: t("net_h"), v: (r) => r.netIdr, f: fmtIDR, v2: (r) => r.netEur, f2: fmtEUR },
@@ -1492,13 +1492,12 @@ function viewCharges() {
       { k: "n:" + s.id, h: `${s.name} · ${t("jobs_count")}`, v: (r) => r.interventions?.[s.id] || 0, f: (v) => v || "–", c: true },
       { k: "s:" + s.id, h: `${s.name} · ${t("salary")}`, v: (r) => r.salaryBy?.[s.id] || 0, f: (v) => (v ? fmtIDR(v) : "–") }]),
     { k: "bonus", h: "🎁 " + t("bonuses"), v: (r) => r.bonusIdr, f: (v) => (v ? fmtIDR(v) : "–") },
-    { k: "fixed", h: t("fixed_charges"), v: (r) => r.elecIdr + r.internetIdr, f: (v) => (v ? fmtIDR(v) : "–") },
+    { k: "fixed", h: t("fixed_charges"), v: (r) => r.elecIdr + r.internetIdr + r.subsIdr, f: (v) => (v ? fmtIDR(v) : "–") },
     { k: "daily", h: t("tab_daily"), v: (r) => r.dailyIdr, f: (v) => (v ? fmtIDR(v) : "–") },
-    { k: "subs", h: t("subscriptions"), v: (r) => r.subsIdr, f: (v) => (v ? fmtIDR(v) : "–") },
     { k: "total", h: t("total"), v: (r) => r.chargesIdr, f: fmtIDR, v2: eurOf, f2: fmtEUR, keep: true }];
   let hidden = null;
-  try { hidden = JSON.parse(store.get("chg_cols2") || "null"); } catch {}
-  hidden = hidden || ["bonus", "fixed", "daily"]; // par défaut : interventions, salaires et total seulement
+  try { hidden = JSON.parse(store.get("chg_cols3") || "null"); } catch {}
+  hidden = hidden || ["bonus", "daily"]; // par défaut : interventions, salaires et total seulement
   // Mois affichés : le mois en cours et le précédent ; la flèche montre tout l'historique de l'année.
   const curY = now.getFullYear(), curM = now.getMonth();
   const all = state.chgAll || y !== curY;
@@ -1513,7 +1512,7 @@ function viewCharges() {
   const picker = el("details", { class: "colpick" }, el("summary", {}, "☰ " + t("columns")), el("div", { class: "colpanel" },
     ...cols.filter((c) => !c.keep).map((c) => el("label", { class: "inline colrow" }, el("input", { type: "checkbox", checked: !hidden.includes(c.k), onchange: (e) => {
       hidden = e.target.checked ? hidden.filter((x) => x !== c.k) : [...hidden, c.k];
-      store.set("chg_cols2", JSON.stringify(hidden)); renderAll();
+      store.set("chg_cols3", JSON.stringify(hidden)); renderAll();
     } }), c.h)), el("p", { class: "muted small" }, t("zero_cols_hidden"))));
   wrap.append(el("div", { class: "filters" }, el("h3", {}, t("charges_by_month")), el("span", { class: "spacer" }), picker),
     el("div", { class: "table-wrap" }, el("table", { class: "rev charges" },
@@ -1687,6 +1686,14 @@ function openPayment(s, b) {
   });
 }
 
+// Abonnements annuels (dépenses de catégorie « Abonnement ») : la dernière ligne payée de chacun.
+function yearlySubs() {
+  const last = new Map();
+  for (const p of [...state.purchases].sort((a, b) => String(a.bought_on).localeCompare(String(b.bought_on))))
+    if (p.status === "Confirmé" && /^(abonnement|subscription|langganan)$/i.test((p.category || "").trim())) last.set(p.label, p);
+  return [...last.values()];
+}
+
 // Hypothèses de charges (en bas de l'onglet Charges) : coûts fixes, investissement, tarif par intervention, impôts.
 function chargesSettings(staff) {
   const s = state.settings, fixed = s.fixed_salaries || {};
@@ -1696,6 +1703,7 @@ function chargesSettings(staff) {
     el("h4", {}, t("fixed_costs_month")), el("div", { class: "grid" },
       el("label", {}, t("electricity") + " (IDR / " + t("per_month") + ")", num("elec", +s.electricity_idr || 0)),
       el("label", {}, t("internet") + " (IDR / " + t("per_month") + ")", num("internet", +s.internet_idr || 0))),
+    ...yearlySubs().map((p) => el("p", { class: "small" }, `${p.label} : `, el("b", {}, fmtIDR(+p.cost_idr || 0)), ` / ${t("per_year")}`)),
     el("h4", {}, t("fixed_salary_title")), el("div", { class: "grid" },
       ...staff.map((x) => el("label", {}, `${x.name} (IDR / ${t("per_job")})`, num("fx_" + x.id, fixed[x.id] ?? "", 10000)))),
     el("h4", {}, t("pay_start_title")), el("p", { class: "muted small" }, t("pay_start_hint")), el("div", { class: "grid" },
