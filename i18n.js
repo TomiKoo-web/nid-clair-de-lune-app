@@ -51,7 +51,7 @@ window.I18N = {
     total: "Total", salary_hint: "Chaque séjour affecté à une personne compte une intervention, au mois du départ. Salaire du mois = interventions × tarif. La case du mois sert à un ajustement (prime, retenue) et s'enregistre automatiquement.", fixed_salary_title: "Tarif par intervention de ménage", per_job: "intervention", jobs: "ménages", adjustment: "ajustement",
     purchases_title: "Achats et dépenses", add_purchase: "+ Ajouter une ligne", category: "Type", label: "Description",
     cost: "Coût (IDR)", cost_eur: "Coût (EUR)", date: "Date", link: "Lien (e-shop)", todo: "À faire", done_p: "Confirmé", open_link: "Ouvrir",
-    cats: ["Réparation", "Décoration", "Meuble", "Plantes", "Linge", "Équipement", "Autre"],
+    cats: ["Réparation", "Décoration", "Meuble", "Plantes", "Linge", "Équipement", "Abonnement", "Autre"],
     total_confirmed: "Total confirmé", total_todo: "Total à faire",
     work_title: "Travail du ménage", my_jobs: "Mes ménages", report_today: "Rapport du jour", staff: "Personne",
     stay: "Séjour", none_stay: "— aucun —", villa_state: "État de la villa", guest_mood: "Voyageurs",
@@ -126,7 +126,7 @@ window.I18N = {
     total: "Total", salary_hint: "Each stay assigned to a person counts as one job, in the check-out month. Monthly pay = jobs × rate. The month cell is for an adjustment (bonus, deduction) and saves automatically.", fixed_salary_title: "Rate per cleaning job", per_job: "job", jobs: "cleanings", adjustment: "adjustment",
     purchases_title: "Purchases and expenses", add_purchase: "+ Add a line", category: "Type", label: "Description",
     cost: "Cost (IDR)", cost_eur: "Cost (EUR)", date: "Date", link: "Link (shop)", todo: "To do", done_p: "Confirmed", open_link: "Open",
-    cats: ["Repair", "Decoration", "Furniture", "Plants", "Linen", "Equipment", "Other"],
+    cats: ["Repair", "Decoration", "Furniture", "Plants", "Linen", "Equipment", "Subscription", "Other"],
     total_confirmed: "Total confirmed", total_todo: "Total to do",
     work_title: "Housekeeping", my_jobs: "My cleanings", report_today: "Today's report", staff: "Person",
     stay: "Stay", none_stay: "— none —", villa_state: "Villa condition", guest_mood: "Guests",
@@ -201,7 +201,7 @@ window.I18N = {
     total: "Total", salary_hint: "Setiap menginap yang ditugaskan dihitung satu pekerjaan, pada bulan check-out. Gaji bulan = pekerjaan × tarif. Kolom bulan untuk penyesuaian (bonus, potongan), otomatis tersimpan.", fixed_salary_title: "Tarif per pekerjaan kebersihan", per_job: "pekerjaan", jobs: "kebersihan", adjustment: "penyesuaian",
     purchases_title: "Pembelian dan pengeluaran", add_purchase: "+ Tambah baris", category: "Jenis", label: "Keterangan",
     cost: "Biaya (IDR)", cost_eur: "Biaya (EUR)", date: "Tanggal", link: "Tautan (toko)", todo: "Akan dibeli", done_p: "Sudah dibeli", open_link: "Buka",
-    cats: ["Perbaikan", "Dekorasi", "Mebel", "Tanaman", "Linen", "Peralatan", "Lainnya"],
+    cats: ["Perbaikan", "Dekorasi", "Mebel", "Tanaman", "Linen", "Peralatan", "Langganan", "Lainnya"],
     total_confirmed: "Total sudah dibeli", total_todo: "Total akan dibeli",
     work_title: "Pekerjaan kebersihan", my_jobs: "Tugas saya", report_today: "Laporan hari ini", staff: "Petugas",
     stay: "Menginap", none_stay: "— tidak ada —", villa_state: "Kondisi vila", guest_mood: "Tamu",
@@ -689,3 +689,4 @@ Object.assign(window.I18N.id, { report_hint: "(untuk pekerjaan di luar permintaa
 Object.assign(window.I18N.fr, { est_legend: "Prévisionnel Booking", fc_ly: "Niveau de l'an dernier (déjà dépassé)", fc_ly_tip: "L'an dernier : {v}" });
 Object.assign(window.I18N.en, { est_legend: "Booking forecast", fc_ly: "Last year's level (already exceeded)", fc_ly_tip: "Last year: {v}" });
 Object.assign(window.I18N.id, { est_legend: "Prakiraan Booking", fc_ly: "Level tahun lalu (sudah terlampaui)", fc_ly_tip: "Tahun lalu: {v}" });
+Object.assign(window.I18N.fr, { subscriptions: "Abonnements" }); Object.assign(window.I18N.en, { subscriptions: "Subscriptions" }); Object.assign(window.I18N.id, { subscriptions: "Langganan" });

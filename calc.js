@@ -144,17 +144,21 @@ export function revenueRows({ year, reservations, finances, invoices, items, set
     }
     const nStays = res.length + icalOnly.length;
     const dailyIdr = daily.filter((d) => d.bought_on?.startsWith(prefix)).reduce((a, d) => a + (+d.cost_idr || 0), 0);
-    const expensesIdr = expenses.filter((p) => p.status === "Confirmé" && p.bought_on?.startsWith(prefix)).reduce((a, p) => a + (+p.cost_idr || 0), 0);
+    const isSub = (p) => /^(abonnement|subscription|langganan)$/i.test((p.category || "").trim());
+    const paid = expenses.filter((p) => p.status === "Confirmé" && p.bought_on?.startsWith(prefix));
+    const expensesIdr = paid.filter((p) => !isSub(p)).reduce((a, p) => a + (+p.cost_idr || 0), 0);
+    // Les abonnements (domaine, services) sont des charges, comptées le mois du paiement.
+    const subsIdr = paid.filter(isSub).reduce((a, p) => a + (+p.cost_idr || 0), 0);
     const elecIdr = mo <= lastFixed ? elec : 0, internetIdr = mo <= lastFixed ? net : 0;
     const bonusIdr = bonuses.filter((b) => b.given_on?.startsWith(prefix)).reduce((a, b) => a + (+b.amount_idr || 0), 0);
     // Pas d'impôt sur les réservations directes : elles sont déduites de la base de calcul.
     const taxIdr = (totalIdr - (by.Direct || 0)) * taxPct / 100;
     // Charges d'exploitation : salaires, primes, achats quotidiens, charges fixes. Les dépenses (investissements)
     // ne sont pas des charges ; l'impôt estimé est déduit du net, à part.
-    const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr;
+    const chargesIdr = salaryIdr + bonusIdr + dailyIdr + elecIdr + internetIdr + subsIdr;
     const netIdr = totalIdr - chargesIdr - taxIdr;
     rows.push({ month: mo, stays: nStays, nights: occ.months[mo].nights, occ: occ.months[mo].pct,
-      by, comm, commBase, totalIdr, eur, rate, estIdr, estNights, estEur: estIdr && (rate || fallbackRate) ? estIdr / (rate || fallbackRate) : 0, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, expensesIdr, elecIdr, internetIdr,
+      by, comm, commBase, totalIdr, eur, rate, estIdr, estNights, estEur: estIdr && (rate || fallbackRate) ? estIdr / (rate || fallbackRate) : 0, salaryIdr, salaryBy, interventions, bonusIdr, dailyIdr, subsIdr, expensesIdr, elecIdr, internetIdr,
       taxIdr, chargesIdr, netIdr, netEur: rate ? netIdr / rate : 0 });
   }
   return { rows, occupancyYear: occ.year };

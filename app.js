@@ -1494,6 +1494,7 @@ function viewCharges() {
     { k: "bonus", h: "🎁 " + t("bonuses"), v: (r) => r.bonusIdr, f: (v) => (v ? fmtIDR(v) : "–") },
     { k: "fixed", h: t("fixed_charges"), v: (r) => r.elecIdr + r.internetIdr, f: (v) => (v ? fmtIDR(v) : "–") },
     { k: "daily", h: t("tab_daily"), v: (r) => r.dailyIdr, f: (v) => (v ? fmtIDR(v) : "–") },
+    { k: "subs", h: t("subscriptions"), v: (r) => r.subsIdr, f: (v) => (v ? fmtIDR(v) : "–") },
     { k: "total", h: t("total"), v: (r) => r.chargesIdr, f: fmtIDR, v2: eurOf, f2: fmtEUR, keep: true }];
   let hidden = null;
   try { hidden = JSON.parse(store.get("chg_cols2") || "null"); } catch {}
