@@ -182,6 +182,39 @@ export function yieldToDate(rows, investEur, year, today) {
     grossAnnualPct: investEur && n ? gross / n * 12 / investEur : 0, netAnnualPct: investEur && n ? net / n * 12 / investEur : 0 };
 }
 
+// Rendement annuel estimé sur 12 mois glissants (jusqu'au mois en cours) :
+// revenus réels (+ Booking pas encore facturé, estimé) moins des charges annualisées.
+// Salaires, primes et achats quotidiens : moyenne des mois suivis (depuis « pay_start »), terminés ;
+// le mois en cours ne sert que tant qu'aucun mois complet n'existe. Elle se met à jour toute seule.
+// allRows : [{ year, rows }] ; subsIdr : abonnements annuels.
+export function estimatedYield(allRows, { today, settings, investEur, subsIdr = 0, fallbackRate = 0 }) {
+  const cur = today.slice(0, 7);
+  const months = allRows.flatMap((a) => a.rows.map((r) => ({ ...r, ym: `${a.year}-${String(r.month + 1).padStart(2, "0")}` })))
+    .filter((r) => r.ym <= cur).sort((a, b) => a.ym.localeCompare(b.ym));
+  const window12 = months.slice(-12);
+  const tracked = months.filter((r) => !settings.pay_start || r.ym >= settings.pay_start);
+  const done = tracked.filter((r) => r.ym < cur);
+  const ref = (done.length ? done : tracked).slice(-12);
+  const staffIdr = ref.length ? ref.reduce((a, r) => a + r.salaryIdr + r.bonusIdr + r.dailyIdr, 0) / ref.length : 0;
+  const fixedIdr = (+settings.electricity_idr || 0) + (+settings.internet_idr || 0);
+  const taxPct = +settings.tax_rate_pct || 0;
+  const chargesIdr = (fixedIdr + staffIdr) * 12 + subsIdr;
+  let grossIdr = 0, grossEur = 0, taxIdr = 0, bookingEstIdr = 0;
+  for (const r of window12) {
+    const rate = r.rate || fallbackRate;
+    const total = r.totalIdr + (r.estIdr || 0);
+    grossIdr += total; bookingEstIdr += r.estIdr || 0;
+    grossEur += r.eur + (rate ? (r.estIdr || 0) / rate : 0);
+    taxIdr += (total - (r.by.Direct || 0)) * taxPct / 100;
+  }
+  const rate = grossEur > 0 ? grossIdr / grossEur : fallbackRate;
+  const netIdr = grossIdr - taxIdr - chargesIdr;
+  const eur = (v) => (rate ? v / rate : 0);
+  return { grossEur, netEur: eur(netIdr), chargesEur: eur(chargesIdr), taxEur: eur(taxIdr), chargesIdr,
+    monthlyIdr: fixedIdr + staffIdr, bookingEstIdr, refMonths: ref.map((r) => r.ym),
+    grossPct: investEur ? grossEur / investEur : 0, netPct: investEur ? eur(netIdr) / investEur : 0 };
+}
+
 // Statistiques par plateforme (réservations détaillées, non annulées).
 export function platformStats(reservations, finances, year) {
   const out = {};

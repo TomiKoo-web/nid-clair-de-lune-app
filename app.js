@@ -2,7 +2,7 @@
 // Tout texte venant de la base est inséré avec textContent (jamais en HTML).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { PLATFORMS, iso, parse, addDays, nights, isEstimatedEnd, buildItems, occupancy,
-  revenueRows, yieldToDate, platformStats } from "./calc.js?v=20261226b";
+  revenueRows, yieldToDate, estimatedYield, platformStats } from "./calc.js?v=20261226e";
 
 const CFG = window.APP_CONFIG;
 const COLORS = { "Airbnb": "var(--airbnb)", "Booking.com": "var(--booking)", "Agoda": "var(--agoda)",
@@ -1345,7 +1345,21 @@ function viewRevenue() {
     kpi(t("yield_gross"), invest ? fmtPct(yl.grossPct) : "–", invest ? sub(yl.gross, yl.grossAnnualPct) : t("no_invest")),
     kpi(t("yield_net"), invest ? fmtPct(yl.netPct) : "–", invest ? sub(yl.net, yl.netAnnualPct) : t("no_invest")),
     kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`)));
-  wrap.append(el("p", { class: "muted small" }, t("rev_hint")));
+  // Rendement annuel estimé : indépendant de l'année affichée (12 mois glissants).
+  const curY = now.getFullYear(), subs = yearlySubs().reduce((a, p) => a + (+p.cost_idr || 0), 0);
+  const est = estimatedYield([curY - 1, curY].map((yy) => ({ year: yy, rows: computeYear(yy).rows })),
+    { today: todayStr, settings: state.settings, investEur: invest, subsIdr: subs, fallbackRate: state.fallbackRate });
+  const refNames = est.refMonths.map((m) => monthName(+m.slice(0, 4), +m.slice(5) - 1));
+  const refTxt = refNames.length > 1 ? `${refNames[0]} → ${refNames[refNames.length - 1]}` : refNames[0] || "–";
+  wrap.append(el("div", { class: "card" },
+    el("h3", {}, t("est_title")),
+    invest ? el("div", { class: "kpis" },
+      kpi(t("yield_net"), fmtPct(est.netPct), `${fmtEUR(est.netEur)} ${t("per_year")}`),
+      kpi(t("yield_gross"), fmtPct(est.grossPct), `${fmtEUR(est.grossEur)} ${t("per_year")}`),
+      kpi(t("est_charges"), fmtEUR(est.chargesEur), `${fmtIDR(est.monthlyIdr)} ${t("est_per_month")}`),
+      kpi(t("taxes"), fmtEUR(est.taxEur), `${+state.settings.tax_rate_pct || 0} %`))
+      : el("p", { class: "muted" }, t("no_invest")),
+    el("p", { class: "muted small" }, t("est_hint", { m: refTxt }) + (est.bookingEstIdr ? " " + t("est_booking", { v: fmtIDR(Math.round(est.bookingEstIdr)) }) : ""))));
   // Filtres
   const nSel = el("select", { onchange: (e) => { state.revN = +e.target.value; state.revWin = null; renderAll(); } },
     ...[3, 6, 12].map((n) => el("option", { value: n, selected: (state.revN || 3) === n }, t("rev_months_n", { n }))));
