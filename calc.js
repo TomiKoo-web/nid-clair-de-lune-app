@@ -22,9 +22,14 @@ export function buildItems(reservations, events, labels) {
       status: r.status, res: r, platforms: [r.is_block ? "Bloqué" : r.platform], block: !!r.is_block });
     if (r.status !== "Annulée") { resKeys.add(`${r.start_date}|${r.end_date}`); resStarts.add(`${r.platform}|${r.start_date}`); }
   }
+  // Nuits déjà prises par une réservation : Airbnb renvoie ces dates en « Not available » (écho de notre
+  // calendrier), parfois raccourcies à partir d'aujourd'hui, donc sans correspondance exacte.
+  const nightsOf = (start, end) => { const out = []; for (let d = new Date(start + "T00:00:00Z"); d.toISOString().slice(0, 10) < end; d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10)); return out; };
+  const taken = new Set(reservations.filter((r) => r.status !== "Annulée" && !r.is_block).flatMap((r) => nightsOf(r.start_date, r.end_date)));
+  const isEcho = (e) => e.platform === "Airbnb" && !/reserved/i.test(e.summary || "") && nightsOf(e.start_date, e.end_date).every((n) => taken.has(n));
   const groups = new Map();
   for (const e of events) {
-    if (!e.active) continue;
+    if (!e.active || isEcho(e)) continue;
     const key = `${e.start_date}|${e.end_date}`;
     if (resKeys.has(key)) continue;                        // déjà couvert par une réservation
     if (resStarts.has(`${e.platform}|${e.start_date}`)) continue; // même plateforme, même arrivée

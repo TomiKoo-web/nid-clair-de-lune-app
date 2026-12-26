@@ -2,7 +2,7 @@
 // Tout texte venant de la base est inséré avec textContent (jamais en HTML).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { PLATFORMS, iso, parse, addDays, nights, isEstimatedEnd, buildItems, occupancy,
-  revenueRows, yieldToDate, platformStats } from "./calc.js";
+  revenueRows, yieldToDate, platformStats } from "./calc.js?v=20261226b";
 
 const CFG = window.APP_CONFIG;
 const COLORS = { "Airbnb": "var(--airbnb)", "Booking.com": "var(--booking)", "Agoda": "var(--agoda)",
