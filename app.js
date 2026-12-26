@@ -2,7 +2,7 @@
 // Tout texte venant de la base est inséré avec textContent (jamais en HTML).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { PLATFORMS, iso, parse, addDays, nights, isEstimatedEnd, buildItems, occupancy,
-  revenueRows, yieldToDate, estimatedYield, platformStats } from "./calc.js?v=20261226e";
+  revenueRows, yieldToDate, estimatedYield, platformStats } from "./calc.js?v=20261226f";
 
 const CFG = window.APP_CONFIG;
 const COLORS = { "Airbnb": "var(--airbnb)", "Booking.com": "var(--booking)", "Agoda": "var(--agoda)",
@@ -1343,7 +1343,6 @@ function viewRevenue() {
     kpi(t("rev_this_month"), el("span", { class: "two" }, el("span", {}, fmtIDR(cm.netIdr)), el("span", {}, fmtEUR(cm.netEur))),
       `${monthName(now.getFullYear(), now.getMonth())} · ${t("after_charges")}`),
     kpi(t("yield_gross"), invest ? fmtPct(yl.grossPct) : "–", invest ? sub(yl.gross, yl.grossAnnualPct) : t("no_invest")),
-    kpi(t("yield_net"), invest ? fmtPct(yl.netPct) : "–", invest ? sub(yl.net, yl.netAnnualPct) : t("no_invest")),
     kpi(t("occupancy"), fmtPct(occupancyYear.pct), `${occupancyYear.nights} ${t("nights")}`)));
   // Rendement annuel estimé : indépendant de l'année affichée (12 mois glissants).
   const curY = now.getFullYear(), subs = yearlySubs().reduce((a, p) => a + (+p.cost_idr || 0), 0);
